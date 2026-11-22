@@ -192,6 +192,8 @@
   @keyframes pop { 0% { background: var(--pill); } 100% { background: transparent; } }
   .name button { flex: none; border: 0; background: transparent; color: var(--muted); width: 32px; height: 32px; border-radius: 50%; font-size: 18px; line-height: 1; cursor: pointer; }
   .name button:hover { background: rgba(0,0,0,.05); color: var(--stamp); }
+  .name button.lt { color: var(--olive-ink); display: grid; place-items: center; width: 34px; height: 34px; }
+  .name button.lt svg { width: 20px; height: 20px; }
   .name button.armed { background: var(--stamp); color: #fff; font-size: 12px; width: auto; padding: 0 8px; border-radius: 999px; }
   .posted { color: var(--share-ink); font-size: 14px; margin: 10px 0 0; }
   .posted.warn { color: var(--stamp); }
@@ -1133,10 +1135,22 @@ function verseHtml(w) {
 function listHtml(w, removable) {
   return w.list.map(g => g.names.length ? `<section class="wall-group">
       <h3><span>${esc(g.name)}</span><small>${g.names.length} 位</small></h3>
-      <div class="names">${g.names.map(n => (removable(n)
-        ? `<span class="name mine ${FRESH.has(n.id) ? 'fresh' : ''}"><span>${esc(n.name)}</span><button type="button" data-del="${esc(n.id)}" aria-label="刪除 ${esc(n.name)}">×</button></span>`
-        : `<span class="name ${FRESH.has(n.id) ? 'fresh' : ''}"><span>${esc(n.name)}</span></span>`)).join('')}</div>
+      <div class="names">${g.names.map(n => {
+        const lt = `<button type="button" class="lt no-shot" data-letter="${esc(n.name)}" aria-label="寫信給 ${esc(n.name)}" title="寫信給 ${esc(n.name)}">${ICON_LETTER}</button>`;
+        return removable(n)
+          ? `<span class="name mine ${FRESH.has(n.id) ? 'fresh' : ''}"><span>${esc(n.name)}</span>${lt}<button type="button" data-del="${esc(n.id)}" aria-label="刪除 ${esc(n.name)}">×</button></span>`
+          : `<span class="name ${FRESH.has(n.id) ? 'fresh' : ''}"><span>${esc(n.name)}</span>${lt}</span>`;
+      }).join('')}</div>
     </section>` : `<section class="wall-group empty"><h3><span>${esc(g.name)}</span><small>還沒有名單</small></h3></section>`).join('');
+}
+
+/** 名字旁的信封：打開「流通神聖的愛」寫信給他，存好後可以傳到他的 LINE */
+function bindLetters(scope) {
+  (scope || document).querySelectorAll('[data-letter]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    if (DEMO) return toast(`預覽模式：正式版會打開寫給「${b.dataset.letter}」的信紙`);
+    location.href = letterUrl(b.dataset.letter);
+  });
 }
 
 function bindRemove(scope, wallId, after) {
@@ -1225,6 +1239,7 @@ function drawWall() {
     $('new-group-name').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addG(); } };
   }
   if ($('autopost')) $('autopost').onchange = e => { try { localStorage.setItem('pw.autopost', e.target.checked ? '1' : '0'); } catch (x) {} };
+  bindLetters($('wall-list'));
   bindRemove($('wall-list'), w.id, wall => { WALL = wall; cacheSet('wall.' + wall.id, wall); keepTyped(drawWall); });
   $('repost').onclick = async () => { const b = $('repost'); b.disabled = true; await postWall(w); b.disabled = false; };
   $('fwd').onclick = () => share(w);
@@ -1702,10 +1717,7 @@ function bindCard() {
     $('imp-ok').onclick = async () => { const r = mergeCard(CARD, PENDING_IMPORT); PENDING_IMPORT = null; PENDING_FROM = ''; clearMove(); if (!GUEST) try { localStorage.removeItem(GUEST_KEY); } catch (e) {} renderCard(); await persistCard(r.card, r.added ? `已匯入 ${r.added} 個名字` : '這些名字都已經在名單裡了'); renderCard(); };
     $('imp-no').onclick = () => { PENDING_IMPORT = null; PENDING_FROM = ''; clearMove(); if (!GUEST) try { localStorage.removeItem(GUEST_KEY); } catch (e) {} renderCard(); };
   }
-  document.querySelectorAll('[data-letter]').forEach(b => b.onclick = () => {
-    if (DEMO) return toast(`預覽模式：正式版會打開寫給「${b.dataset.letter}」的信紙`);
-    location.href = letterUrl(b.dataset.letter);
-  });
+  bindLetters(document);
   document.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => {
     const n = b.dataset.mark, set = new Set(MARKS[sel] || []);
     set.has(n) ? set.delete(n) : set.add(n);
