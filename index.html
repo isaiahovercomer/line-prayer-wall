@@ -585,7 +585,8 @@ function onLiffReady() {
 const ICON_LETTER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>';
 /** 寫信：用「流通神聖的愛圖卡」平台的信紙，收信人先填好，寫完存下就能傳到他的 LINE */
 const LETTER_LIFF = '2012412693-IhnpCNtr';
-const letterUrl = name => `https://liff.line.me/${LETTER_LIFF}?act=PRAYCARD&to=${encodeURIComponent(name)}&from=praycard`;
+// 寫完信「從哪裡來就回到哪裡」：從代禱牆點的帶 wall，從個人代禱卡點的回代禱卡
+const letterUrl = (name, wallId) => `https://liff.line.me/${LETTER_LIFF}?act=PRAYCARD&to=${encodeURIComponent(name)}` + (wallId ? `&from=praywall&wall=${encodeURIComponent(wallId)}` : '&from=praycard');
 const ICON_SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>';
 
 let toastTimer;
@@ -1145,11 +1146,11 @@ function listHtml(w, removable) {
 }
 
 /** 名字旁的信封：打開「流通神聖的愛」寫信給他，存好後可以傳到他的 LINE */
-function bindLetters(scope) {
+function bindLetters(scope, wallId) {
   (scope || document).querySelectorAll('[data-letter]').forEach(b => b.onclick = e => {
     e.stopPropagation();
-    if (DEMO) return toast(`預覽模式：正式版會打開寫給「${b.dataset.letter}」的信紙`);
-    location.href = letterUrl(b.dataset.letter);
+    if (DEMO) return toast(`預覽模式：正式版會打開寫給「${b.dataset.letter}」的信紙${wallId ? '，寫完可以回到這面代禱牆' : ''}`);
+    location.href = letterUrl(b.dataset.letter, wallId);
   });
 }
 
@@ -1239,7 +1240,7 @@ function drawWall() {
     $('new-group-name').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addG(); } };
   }
   if ($('autopost')) $('autopost').onchange = e => { try { localStorage.setItem('pw.autopost', e.target.checked ? '1' : '0'); } catch (x) {} };
-  bindLetters($('wall-list'));
+  bindLetters($('wall-list'), w.id);
   bindRemove($('wall-list'), w.id, wall => { WALL = wall; cacheSet('wall.' + wall.id, wall); keepTyped(drawWall); });
   $('repost').onclick = async () => { const b = $('repost'); b.disabled = true; await postWall(w); b.disabled = false; };
   $('fwd').onclick = () => share(w);
