@@ -11,7 +11,7 @@
   - 指令碼屬性 `LINE_CHANNEL_SECRET`（使用者自己在總管理頁貼的，網頁登入要用）、`OLD_FB_KEY`（舊站公開金鑰，自動抓）
 - 試算表 `1VFTybOGvUi2nela3RJkbXl44PN1IMbQaRmUoHRW75cU`：代禱牆、代禱名單、發布者（使用者 = 總管理者）、代禱卡、參與紀錄、舊代禱卡、隱藏的 登入
 - 寫信整合：`isaiahovercomer/line-love-letter`（GitHub Pages），LIFF `2012412693-IhnpCNtr`，常駐活動 `PRAYCARD`
-- 前端 service worker 快取名目前 `prayer-wall-v20`（改前端要一起加 1）
+- 前端 service worker 快取名目前 `prayer-wall-v21`（改前端要一起加 1）
 
 ## 舊站「金香壇代禱卡」搬家（已完成）
 - 舊站 `shc5556-hsinhua.github.io/praycards/`（另一個 GitHub 帳號，使用者自己上傳）：

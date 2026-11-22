@@ -271,6 +271,8 @@
   .old-help .actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
   .guest-note { background: var(--sheet); border: 1.5px solid var(--line, rgba(0,0,0,.1)); border-radius: 18px; padding: 12px 14px; margin-bottom: 14px; }
   .guest-note p { margin: 0; font-size: 14px; line-height: 1.6; }
+  .guest-note.login-first { border: 2px solid var(--stamp, #A12A3C); }
+  .guest-note.login-first .huge-sync { margin: 12px 0 4px; }
   .guest-note .actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
   .guest-lock { text-align: center; margin-top: 8px; }
   .guest-lock .move-pom { width: 64px; height: 64px; margin: 0 auto 6px; }
@@ -836,7 +838,11 @@ async function main() {
       if (!CAME_VIA_LIFF && hopOnce()) { location.replace(liffOpenUrl()); return; }
     }
     // 不在 LINE 的 LIFF 裡、也還沒登入過：先用「這支手機」模式打開代禱卡，不要一進來就要求登入（和舊的金香壇代禱卡一樣）
-    GUEST = !DEMO && !getSession() && !PARAMS.has('liff.state') && !PARAMS.has('login') && !PARAMS.has('code') && !/LIFF\//i.test(navigator.userAgent)
+    // 在手機瀏覽器點「在 LINE 裡打開」後，瀏覽器那一頁會留在 liff.line.me → 轉回這裡（帶 liff.state）。
+    // 這時名單已經在 LINE 裡打開了，這一頁不要自己跑 LIFF 登入（會失敗、還會再跳一次 LINE）
+    OPENED_IN_LINE = !DEMO && MOBILE_EXT && !getSession() && PARAMS.has('liff.state') && !PARAMS.has('code');
+    if (OPENED_IN_LINE) history.replaceState(null, '', location.pathname);
+    GUEST = !DEMO && !getSession() && (OPENED_IN_LINE || !PARAMS.has('liff.state')) && !PARAMS.has('login') && !PARAMS.has('code') && !/LIFF\//i.test(navigator.userAgent)
       && !PARAMS.get('wall') && !PARAMS.get('share') && !PARAMS.has('mydata') && !PARAMS.has('manage');
     if (GUEST && getMove()) return moveLanding();
     if (GUEST && localStorage.getItem('pw.ever')) GUEST = false;   // 這個瀏覽器登入過：直接登入，不要出現空白的手機代禱卡
@@ -847,7 +853,7 @@ async function main() {
       // LINE 帶著 liff.state 時，liff.init 會自己轉到真正的網址；先等一下，不要同時又去登入
       if (PARAMS.has('liff.state') && !liff.isInClient() && !/^\/?$/.test(PARAMS.get('liff.state') || '')) { await new Promise(r => setTimeout(r, 2500)); }
       if (!liff.isLoggedIn() && !getSession()) {
-        if (PARAMS.has('code') || PARAMS.has('error')) return loginFailed();   // 剛從 LINE 登入回來卻沒登入成功：不要再自動重登（會一直繞圈）
+        if (PARAMS.has('code') || PARAMS.has('error')) return loginFailed('', PARAMS.get('error_description') || 'LIFF 登入回來沒有接上');   // 剛從 LINE 登入回來卻沒登入成功：不要再自動重登（會一直繞圈）
         doLogin(); return;
       }
       if (liff.isLoggedIn() && !getSession()) {
@@ -872,7 +878,7 @@ async function main() {
 /* ================= 未登入：這支手機模式 =================
    在一般瀏覽器（例如從舊的金香壇代禱卡網址轉過來）打開時，代禱卡先存在這支手機，不必登入；
    要存到雲端、使用代禱牆或建立代禱牆時才登入 LINE。登入後會問要不要把這支手機的名單合併到 LINE 帳號。 */
-let GUEST = false;
+let GUEST = false, OPENED_IN_LINE = false;
 const GUEST_KEY = 'pw.guest.card';
 const guestCard = () => { try { const c = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null'); return c && c.days && c.days.length === 7 ? c : null; } catch (e) { return null; } };
 const blankCardLocal = () => ({ days: ['家人', '親戚', '好友', '同事(學)', '鄰居', '聖徒', '馬路'].map(cat => ({ cat, names: [] })) });
@@ -965,7 +971,7 @@ async function webLoginReturn() {
   let back = '/';
   try { back = localStorage.getItem('pw.wl.back') || '/'; localStorage.removeItem('pw.wl.back'); localStorage.removeItem('pw.wl.state'); } catch (e) {}
   if (!back.startsWith(WEB_REDIRECT)) back = WEB_REDIRECT;
-  if (PARAMS.has('error')) { history.replaceState(null, '', back); return loginFailed(); }   // 使用者在 LINE 畫面按了取消
+  if (PARAMS.has('error')) { const why = PARAMS.get('error_description') || PARAMS.get('error'); history.replaceState(null, '', back); return loginFailed('', why); }   // 使用者在 LINE 畫面按了取消
   view(`<section class="solo"><div class="msg-card"><div class="move-pom">${pomSvg()}</div><h1>正在登入…</h1>${loading()}</div></section>`);
   try {
     const j = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'lineCode', code: PARAMS.get('code'), redirectUri: WEB_REDIRECT }) }).then(r => r.json());
@@ -973,9 +979,9 @@ async function webLoginReturn() {
     setSession(j);
     try { sessionStorage.removeItem('pw.logintry'); } catch (e) {}
     location.replace(back);
-  } catch (e) { history.replaceState(null, '', back); loginFailed(); }
+  } catch (e) { history.replaceState(null, '', back); loginFailed('', e.message); }
 }
-function loginFailed(reason) {
+function loginFailed(reason, detail) {
   try { sessionStorage.removeItem('pw.logintry'); } catch (e) {}
   LOGGING_IN = false;
   if (LOGIN_PARAMS.some(k => PARAMS.has(k))) history.replaceState(null, '', cleanHref());
@@ -983,12 +989,13 @@ function loginFailed(reason) {
   view(`<section class="solo"><div class="msg-card move-card">
     <div class="move-pom">${pomSvg()}</div>
     <h1>${reason === 'inapp' ? '這個畫面沒辦法登入 LINE' : 'LINE 登入沒有完成'}</h1>
-    <p>沒關係，你的名單還在。${inapp ? '請按下面的大按鈕，改用手機的瀏覽器（Safari 或 Chrome）打開，再按「登入」。' : '請按下面的大按鈕，改在 LINE 裡打開，LINE 會自動幫你登入並同步名單。'}</p>
+    <p>沒關係，你的名單還在 LINE 帳號裡，沒有不見。${inapp ? '請按下面的大按鈕，改用手機的瀏覽器（Safari 或 Chrome）打開，再按「登入」。' : '請按下面的大按鈕，改在 LINE 裡打開，LINE 會自動幫你登入並同步名單。'}</p>
     ${inapp ? `<a class="btn send huge" href="${esc(externalUrl({ tab: 'card' }))}">用手機瀏覽器打開</a>
     <p class="muted small" style="margin-top:10px">沒有反應的話：點右上角「⋯」，選「用預設瀏覽器開啟」。</p>
     <a class="btn ghost" href="${esc(liffOpenUrl())}" style="margin-top:10px">在 LINE 裡打開</a>` : `<a class="btn send huge" href="${esc(liffOpenUrl())}">在 LINE 裡打開</a>`}
     <button class="btn ghost" id="lf-retry" style="margin-top:12px${inapp && !WEB_LOGIN ? ';display:none' : ''}">再試一次登入</button>
     <button class="link small" id="lf-guest" style="margin-top:16px">先只在這支手機使用</button>
+    ${detail ? `<p class="muted small" style="margin-top:10px;opacity:.7">（原因：${esc(String(detail).slice(0, 120))}）</p>` : ''}
     <p class="muted small" style="margin-top:14px">也可以在代禱卡的「名單代碼」輸入舊的同步碼接回名單。<a href="move.html" target="_blank" rel="noopener">看圖文教學</a></p>
   </div></section>`);
   $('lf-retry').onclick = () => loginNow('card');
@@ -996,6 +1003,11 @@ function loginFailed(reason) {
 }
 const openInLineUrl = () => liffOpenUrl();
 function guestNote() {
+  const empty = !CARD || countList(CARD) === 0;
+  if (OPENED_IN_LINE || empty) return `<div class="guest-note login-first">
+    <p><b>${OPENED_IN_LINE ? '已經在 LINE 裡打開了' : '這個瀏覽器還沒登入 LINE'}</b><br>你在 LINE 裡加過的名單都存在 LINE 帳號裡，<b>沒有不見</b>；這個瀏覽器還沒登入，所以這裡是空的。${OPENED_IN_LINE ? '請到 LINE 裡看，或' : ''}按下面的按鈕登入一次，之後在這裡也看得到，不用再登入。</p>
+    <button class="btn send huge-sync" data-login>登入 LINE，看我的名單</button>
+    <div class="actions"><a class="btn small" href="${esc(liffOpenUrl())}">改在 LINE 裡打開</a></div></div>`;
   return `<div class="guest-note"><p><b>目前名單只存在這支手機。</b>登入 LINE 後可以存到雲端（換手機不會不見），也能使用小區代禱牆。</p>
     <div class="actions"><button class="btn small send" data-login>登入 LINE</button><a class="btn small" href="${esc(liffOpenUrl())}">在 LINE 裡打開</a></div></div>`;
 }
@@ -2130,7 +2142,7 @@ async function autoMigrate() {
 }
 /** 代禱卡還是空的：提供「從這支手機找舊代禱卡」和「用同步碼接回」 */
 function oldHelpNote() {
-  if (MIGRATING || PENDING_IMPORT || !CARD || countList(CARD) > 0) return '';
+  if (GUEST || MIGRATING || PENDING_IMPORT || !CARD || countList(CARD) > 0) return '';   // 還沒登入時先請他登入，不要讓他以為名單不見
   let chk = ''; try { chk = localStorage.getItem(OLDCHK_KEY) || ''; } catch (e) {}
   const asked = PARAMS.has('oldask');
   const none = asked && chk === 'none';
