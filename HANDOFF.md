@@ -6,12 +6,12 @@
 - 搬家教學：https://praywall.pages.dev/move
 - LIFF ID `2012412693-LFVpYPMf`，在 LINE Login channel「活動報名」`2012412693`（Provider CITC）
   - LINE Login 的 Callback URL 已加 `https://praywall.pages.dev/`（網頁版 LINE Login 用）
-- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 8 版**
+- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 9 版**
   - 網頁應用程式網址 `https://script.google.com/macros/s/AKfycbzftHK_A8R2ZggkERNxaZV2tahMPvc3nNjHj5YiRt3zjenPhrnujr43Ko49A8StzGky6w/exec`
   - 指令碼屬性 `LINE_CHANNEL_SECRET`（使用者自己在總管理頁貼的，網頁登入要用）、`OLD_FB_KEY`（舊站公開金鑰，自動抓）
 - 試算表 `1VFTybOGvUi2nela3RJkbXl44PN1IMbQaRmUoHRW75cU`：代禱牆、代禱名單、發布者（使用者 = 總管理者）、代禱卡、參與紀錄、舊代禱卡、隱藏的 登入
 - 寫信整合：`isaiahovercomer/line-love-letter`（GitHub Pages），LIFF `2012412693-IhnpCNtr`，常駐活動 `PRAYCARD`
-- 前端 service worker 快取名目前 `prayer-wall-v21`（改前端要一起加 1）
+- 前端 service worker 快取名目前 `prayer-wall-v22`（改前端要一起加 1）
 
 ## 舊站「金香壇代禱卡」搬家（已完成）
 - 舊站 `shc5556-hsinhua.github.io/praycards/`（另一個 GitHub 帳號，使用者自己上傳）：

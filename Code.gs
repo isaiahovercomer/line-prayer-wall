@@ -50,7 +50,8 @@ function doPost(e) {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     // 不用先登入的：查網頁登入是否可用、用 LINE Login 的授權碼換通行證
     if (req.action === 'loginConfig') return json({ ok: true, webLogin: !!channelSecret() });
-    if (req.action === 'lineCode') return json({ ok: true, ...webLoginExchange(req.code, req.redirectUri) });
+    if (req.action === 'lineCode') return json({ ok: true, ...webLoginExchange(req.code, req.redirectUri, req.handoff) });
+    if (req.action === 'handoff') return json({ ok: true, ...takeHandoff(req.id) });
     MEMO = ['boot', 'wall', 'listWalls', 'getCard', 'adminOverview', 'myData', 'me'].indexOf(req.action) >= 0 ? {} : null;
     // 有平台自己的通行證就用通行證（60 天有效），否則向 LINE 驗證 ID token
     // 用舊同步碼接回名單可以不登入（和舊站一樣，知道 20 碼同步碼才讀得到那一份）
@@ -792,7 +793,17 @@ function setChannelSecret(secret) {
   PropertiesService.getScriptProperties().setProperty('LINE_CHANNEL_SECRET', secret);
   return { webLogin: true };
 }
-function webLoginExchange(code, redirectUri) {
+/* 主畫面圖示（iPhone）和 Safari 的資料是分開的：在主畫面 App 按登入，LINE 確認完會回到 Safari。
+   Safari 換好通行證後先寄放在快取（10 分鐘，用主畫面 App 產生的隨機代碼當鑰匙），主畫面 App 回來時領走。 */
+const HANDOFF_RE = /^[A-Za-z0-9]{20,48}$/;
+function takeHandoff(id) {
+  if (!HANDOFF_RE.test(String(id || ''))) return { session: null };
+  const c = CacheService.getScriptCache(), v = c.get('ho_' + id);
+  if (!v) return { session: null };
+  c.remove('ho_' + id);
+  return { session: JSON.parse(v) };
+}
+function webLoginExchange(code, redirectUri, handoff) {
   const secret = channelSecret();
   if (!secret) throw new Error('網頁登入還沒設定好');
   if (!code) throw new Error('缺少授權碼');
@@ -803,5 +814,7 @@ function webLoginExchange(code, redirectUri) {
   const d = JSON.parse(r.getContentText() || '{}');
   if (r.getResponseCode() !== 200 || !d.id_token) throw new Error('LINE 登入失敗：' + (d.error_description || d.error || r.getResponseCode()));
   const user = verifyIdToken(d.id_token);
-  return createSession(user);
+  const session = createSession(user);
+  if (handoff && HANDOFF_RE.test(String(handoff))) CacheService.getScriptCache().put('ho_' + handoff, JSON.stringify(session), 600);
+  return session;
 }

@@ -959,25 +959,65 @@ async function loadLoginConfig() {
     localStorage.setItem('pw.weblogin', WEB_LOGIN ? '1' : '0'); localStorage.setItem('pw.weblogin.at', String(Date.now()));
   } catch (e) {}
 }
+// 從手機主畫面的圖示打開（iPhone 的主畫面 App 和 Safari 資料是分開的）
+const STANDALONE = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
+const randId = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); const C = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; return [...a].map(x => C[x % C.length]).join(''); };
 function webLogin(extra) {
-  const state = 'pw' + Math.random().toString(36).slice(2, 12), nonce = Math.random().toString(36).slice(2, 12);
+  const ho = randId(28), state = 'pw' + ho, nonce = randId(12);
   const back = new URL(cleanHref(extra)); ['openExternalBrowser', 'pwl'].forEach(k => back.searchParams.delete(k));
-  try { localStorage.setItem('pw.wl.state', state); localStorage.setItem('pw.wl.back', back.toString()); } catch (e) {}
+  try { localStorage.setItem('pw.wl.state', state); localStorage.setItem('pw.wl.back', back.toString()); localStorage.setItem('pw.ho', ho); } catch (e) {}
   const q = new URLSearchParams({ response_type: 'code', client_id: '2012412693', redirect_uri: WEB_REDIRECT, state, scope: 'openid profile', nonce });
-  location.href = 'https://access.line.me/oauth2/v2.1/authorize?' + q;
+  const url = 'https://access.line.me/oauth2/v2.1/authorize?' + q;
+  if (STANDALONE) {
+    // 主畫面 App：在 LINE 確認後會回到 Safari，不會回到這裡 → 這裡等 Safari 把通行證寄放好再領回來
+    const w = window.open(url, '_blank');
+    if (!w) location.href = url;
+    return waitHandoff(ho, back.toString());
+  }
+  location.href = url;
+}
+function waitHandoff(ho, back) {
+  LOGGING_IN = false;
+  view(`<section class="solo"><div class="msg-card move-card"><div class="move-pom">${pomSvg()}</div>
+    <h1>請在 LINE 按「登入」</h1>
+    <p>會跳到 LINE（或 Safari）確認登入。確認好之後，<b>回到這個畫面</b>就會自動登入。</p>
+    ${loading()}
+    <button class="btn send huge" id="ho-check">我已經登入好了</button>
+    <button class="btn ghost" id="ho-again" style="margin-top:10px">重新登入</button></div></section>`);
+  let done = false, n = 0;
+  const check = async () => {
+    if (done) return;
+    try {
+      const j = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'handoff', id: ho }) }).then(r => r.json());
+      if (j.ok && j.session && j.session.token) { done = true; setSession(j.session); try { localStorage.removeItem('pw.ho'); } catch (e) {} location.replace(back); }
+    } catch (e) {}
+  };
+  const timer = setInterval(() => { if (++n > 240 || done) return clearInterval(timer); if (document.visibilityState === 'visible') check(); }, 2500);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  $('ho-check').onclick = () => { toast('檢查中…'); check().then(() => { if (!done) toast('還沒收到登入，請在 LINE 按「登入」後再回來'); }); };
+  $('ho-again').onclick = () => { done = true; clearInterval(timer); webLogin({ tab: 'card' }); };
 }
 const isWebLoginReturn = () => /^pw/.test(PARAMS.get('state') || '') && !PARAMS.has('liffClientId') && (PARAMS.has('code') || PARAMS.has('error'));
 async function webLoginReturn() {
-  let back = '/';
-  try { back = localStorage.getItem('pw.wl.back') || '/'; localStorage.removeItem('pw.wl.back'); localStorage.removeItem('pw.wl.state'); } catch (e) {}
+  const state = PARAMS.get('state') || '', ho = state.slice(2);
+  let back = '/', mine = false;
+  try { mine = localStorage.getItem('pw.wl.state') === state; back = localStorage.getItem('pw.wl.back') || '/'; localStorage.removeItem('pw.wl.back'); localStorage.removeItem('pw.wl.state'); } catch (e) {}
   if (!back.startsWith(WEB_REDIRECT)) back = WEB_REDIRECT;
   if (PARAMS.has('error')) { const why = PARAMS.get('error_description') || PARAMS.get('error'); history.replaceState(null, '', back); return loginFailed('', why); }   // 使用者在 LINE 畫面按了取消
   view(`<section class="solo"><div class="msg-card"><div class="move-pom">${pomSvg()}</div><h1>正在登入…</h1>${loading()}</div></section>`);
   try {
-    const j = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'lineCode', code: PARAMS.get('code'), redirectUri: WEB_REDIRECT }) }).then(r => r.json());
+    const j = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'lineCode', code: PARAMS.get('code'), redirectUri: WEB_REDIRECT, handoff: ho }) }).then(r => r.json());
     if (!j.ok) throw new Error(j.error);
     setSession(j);
     try { sessionStorage.removeItem('pw.logintry'); } catch (e) {}
+    if (!mine) {
+      // 登入是從別的地方（例如手機主畫面的圖示）開始的：請他回到那裡，那邊會自動登入
+      history.replaceState(null, '', '/');
+      return view(`<section class="solo"><div class="msg-card move-card"><div class="move-pom">${pomSvg()}</div>
+        <h1>✓ 登入好了</h1>
+        <p class="big">如果你是從<b>手機主畫面的「我的代禱卡」</b>按登入的，<br>請回到主畫面打開它，就會自動登入。</p>
+        <a class="btn ghost" href="/?tab=card" style="margin-top:14px">在這裡繼續使用</a></div></section>`);
+    }
     location.replace(back);
   } catch (e) { history.replaceState(null, '', back); loginFailed('', e.message); }
 }
@@ -1005,9 +1045,9 @@ const openInLineUrl = () => liffOpenUrl();
 function guestNote() {
   const empty = !CARD || countList(CARD) === 0;
   if (OPENED_IN_LINE || empty) return `<div class="guest-note login-first">
-    <p><b>${OPENED_IN_LINE ? '已經在 LINE 裡打開了' : '這個瀏覽器還沒登入 LINE'}</b><br>你在 LINE 裡加過的名單都存在 LINE 帳號裡，<b>沒有不見</b>；這個瀏覽器還沒登入，所以這裡是空的。${OPENED_IN_LINE ? '請到 LINE 裡看，或' : ''}按下面的按鈕登入一次，之後在這裡也看得到，不用再登入。</p>
+    <p><b>${OPENED_IN_LINE ? '已經在 LINE 裡打開了' : STANDALONE ? '主畫面上的代禱卡還沒登入 LINE' : '這個瀏覽器還沒登入 LINE'}</b><br>你在 LINE 裡加過的名單都存在 LINE 帳號裡，<b>沒有不見</b>；${STANDALONE ? '這裡還沒登入' : '這個瀏覽器還沒登入'}，所以是空的。${OPENED_IN_LINE ? '請到 LINE 裡看，或' : ''}按下面的按鈕登入一次，之後在這裡也看得到，不用再登入。</p>
     <button class="btn send huge-sync" data-login>登入 LINE，看我的名單</button>
-    <div class="actions"><a class="btn small" href="${esc(liffOpenUrl())}">改在 LINE 裡打開</a></div></div>`;
+    ${STANDALONE ? '' : `<div class="actions"><a class="btn small" href="${esc(liffOpenUrl())}">改在 LINE 裡打開</a></div>`}</div>`;
   return `<div class="guest-note"><p><b>目前名單只存在這支手機。</b>登入 LINE 後可以存到雲端（換手機不會不見），也能使用小區代禱牆。</p>
     <div class="actions"><button class="btn small send" data-login>登入 LINE</button><a class="btn small" href="${esc(liffOpenUrl())}">在 LINE 裡打開</a></div></div>`;
 }
@@ -1035,10 +1075,9 @@ function moveLanding() {
     <div class="move-pom">${pomSvg()}</div>
     <h1>金香壇代禱卡搬家了</h1>
     <p class="big">${cnt ? `在這支手機找到舊代禱卡的 <b>${cnt} 個名字</b>${m.s ? '，<br>雲端的名單也會一起接回' : ''}。` : m && m.s ? '找到舊代禱卡的雲端名單。' : ''}<br>請按下面的按鈕，把名單搬過來。</p>
-    ${MOBILE_EXT ? `<a class="btn send huge" id="mv-sync-line" href="${esc(liffOpenUrl())}">同步代禱名單</a>
-    <p class="muted small" style="margin-top:14px">會打開 LINE，自動登入並搬好名單。之後名單就跟著你的 LINE，換手機也不會不見。</p>
-    <button class="btn ghost" id="mv-sync" style="margin-top:10px">在這個瀏覽器登入 LINE</button>` : `<button class="btn send huge" id="mv-sync">同步代禱名單</button>
-    <p class="muted small" style="margin-top:14px">會請你用 LINE 登入一次。之後名單就跟著你的 LINE，換手機也不會不見。</p>`}
+    <button class="btn send huge" id="mv-sync">同步代禱名單</button>
+    <p class="muted small" style="margin-top:14px">會請你用 LINE 確認登入一次（可能會跳到 LINE 再自動回來）。之後名單就跟著你的 LINE，換手機也不會不見。</p>
+    ${MOBILE_EXT && !STANDALONE ? `<a class="btn ghost" id="mv-sync-line" href="${esc(liffOpenUrl())}" style="margin-top:10px">改在 LINE 裡打開</a>` : ''}
     <button class="link small" id="mv-skip" style="margin-top:18px">先不要登入，只在這支手機使用</button>
     <p class="small" style="margin-top:10px"><a href="move.html" target="_blank" rel="noopener">看圖文教學</a></p>
   </div></section>`);
@@ -2155,7 +2194,7 @@ function migrateNote() {
   if (!MIGRATING) return '';
   if (MIGRATING.state === 'busy') return `<div class="mig-note busy"><span class="loading" style="padding:0"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span><p><b>正在同步代禱名單…</b><br>請稍等，不用按任何按鈕。</p></div>`;
   const { added, total } = MIGRATING;
-  if (GUEST) return `<div class="mig-note"><p><b>還差一步：同步到你的 LINE</b><br>${total ? `舊代禱卡的 ${total} 個名字先放在這支手機。` : ''}按下面的按鈕${MOBILE_EXT ? '打開 LINE' : '登入 LINE'}，名單才會存好，換手機也不會不見。</p></div>${MOBILE_EXT ? `<a class="btn send huge-sync" href="${esc(liffOpenUrl())}">同步代禱名單</a>` : '<button class="btn send huge-sync" data-login>同步代禱名單</button>'}`;
+  if (GUEST) return `<div class="mig-note"><p><b>還差一步：同步到你的 LINE</b><br>${total ? `舊代禱卡的 ${total} 個名字先放在這支手機。` : ''}按下面的按鈕登入 LINE，名單才會存好，換手機也不會不見。</p></div><button class="btn send huge-sync" data-login>同步代禱名單</button>`;
   return `<div class="mig-note"><div class="ok" aria-hidden="true">✓</div><p><b>代禱名單同步好了</b><br>${total ? `舊代禱卡的 ${total} 個名字都在這裡了${added < total ? `（其中 ${total - added} 個原本就有）` : ''}。` : '舊代禱卡裡沒有找到名字。'}${GUEST ? '' : '以後從 LINE 打開就看得到。'}</p><button class="btn small" id="mig-ok">好</button></div>`;
 }
 
