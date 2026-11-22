@@ -300,6 +300,9 @@
   .save-sheet .ss-panel { background: var(--sheet); color: var(--ink); border-radius: 16px; padding: 14px; width: 100%; max-width: 440px; max-height: 92vh; display: flex; flex-direction: column; gap: 10px; }
   .save-sheet .ss-tip { margin: 0; font-size: 14.5px; line-height: 1.6; }
   .save-sheet .ss-img { display: block; width: 100%; height: auto; min-height: 0; flex: 1; object-fit: contain; border-radius: 10px; border: 1px solid var(--rule); -webkit-touch-callout: default; user-select: auto; }
+  .share-sheet .ss-panel { gap: 8px; }
+  .share-sheet .btn { width: 100%; justify-content: center; text-align: center; box-sizing: border-box; }
+  .share-sheet .ss-preview { margin: 0; white-space: pre-wrap; font: 13px/1.6 var(--sans, sans-serif); background: var(--paper); border: 1px dashed var(--rule); border-radius: 10px; padding: 8px 10px; color: var(--muted); max-height: 9.5em; overflow: auto; }
   .save-sheet .ss-btns { display: flex; gap: 8px; justify-content: center; }
   #card-shot { background: var(--paper); }
 
@@ -1288,7 +1291,7 @@ async function share(w) {
   try { await LIFF_READY; } catch (e) { toast(e.message); return false; }
   if (!liff.isLoggedIn()) {
     // 傳到群組要用 LINE 的選單（LIFF）：LINE 內建瀏覽器或用網頁登入時沒有，改複製連結
-    if (IN_LINE_APP || getSession()) { copyText(w && w.id ? `https://liff.line.me/${LIFF_ID}?wall=${w.id}` : `https://liff.line.me/${LIFF_ID}`, '已複製連結，請貼到 LINE 群組；或從 LINE 的「我的代禱卡」入口打開再傳'); return false; }
+    if (IN_LINE_APP || getSession()) { shareSheet(w); return false; }
     toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => { LOGGING_IN = true; liff.login({ redirectUri: cleanHref() }); }, 600); return false;
   }
   if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單，請確認 LIFF 已開啟 Share target picker'); return false; }
@@ -1297,6 +1300,32 @@ async function share(w) {
     toast(res ? '已發送' : '已取消發送');
     return !!res;
   } catch (e) { toast('發送失敗：' + e.message); return false; }
+}
+
+/* ---------- 轉傳代禱牆：邀請文字（標題＋簡短說明＋連結）與傳圖卡的選單 ---------- */
+const wallLink = w => `https://liff.line.me/${LIFF_ID}?wall=${encodeURIComponent(w.id)}`;
+/** 傳到 LINE 的邀請文字：不含名單（代禱牆只有加入的人看得到） */
+function inviteText(w) {
+  const desc = String(w.desc || '').replace(/\s+/g, ' ').trim();
+  const short = desc ? (desc.length > 60 ? desc.slice(0, 58) + '…' : desc) : `邀請你一起為${w.groups && w.groups.length ? '各排' : '我們'}的福音朋友代禱：按下面的連結加入代禱牆，${w.open ? '填上你們排的名單，' : ''}一起同心禱告。`;
+  return [`🙏 ${w.tag ? `【${w.tag}】` : ''}${w.title}`, short, `👉 加入代禱牆：${wallLink(w)}`].filter(Boolean).join('\n');
+}
+const lineShareUrl = text => 'https://line.me/R/share?text=' + encodeURIComponent(text);
+/** 不在 LINE 的 LIFF 視窗裡（不能直接跳出群組選單）時的轉傳選單 */
+function shareSheet(w) {
+  const old = document.querySelector('.share-sheet'); if (old) old.remove();
+  const el = document.createElement('div'); el.className = 'save-sheet share-sheet';
+  el.innerHTML = `<div class="ss-panel" role="dialog" aria-label="轉傳代禱牆">
+    <p class="ss-tip"><b>轉傳「${esc(w.title)}」</b></p>
+    <a class="btn send" href="${esc(`https://liff.line.me/${LIFF_ID}?share=${encodeURIComponent(w.id)}&pwl=1`)}">${ICON_SEND}傳代禱牆圖卡到群組或朋友</a>
+    <p class="ss-tip muted small" style="margin-top:-4px">會打開 LINE，選好群組或朋友就送出圖卡。</p>
+    <a class="btn" href="${esc(lineShareUrl(inviteText(w)))}">傳邀請文字到 LINE</a>
+    <button class="btn" data-ss="copy">複製邀請文字</button>
+    <pre class="ss-preview">${esc(inviteText(w))}</pre>
+    <div class="ss-btns"><button class="btn ghost small" data-ss="close">關閉</button></div></div>`;
+  el.onclick = e => { if (e.target === el || e.target.closest('[data-ss=close]')) el.remove(); };
+  el.querySelector('[data-ss=copy]').onclick = () => copyText(inviteText(w), '已複製邀請文字，可以貼到 LINE 群組');
+  document.body.appendChild(el);
 }
 
 async function forwardFlow(id) {
@@ -1755,7 +1784,10 @@ async function copyText(text, done) {
 async function shareText(text) {
   if (DEMO) return toast('預覽模式：正式版會跳出 LINE 的選擇畫面');
   try { await LIFF_READY; } catch (e) { return copyText(text, '已複製，可以貼到 LINE'); }
-  if (GUEST || !liff.isApiAvailable('shareTargetPicker')) return copyText(text, '已複製，可以貼到 LINE');
+  if (GUEST || !liff.isApiAvailable('shareTargetPicker') || (!liff.isLoggedIn() && !liff.isInClient())) {
+    if (IN_LINE_APP || MOBILE_EXT) { location.href = lineShareUrl(text.slice(0, 1800)); return; }   // 直接打開 LINE 的分享畫面
+    return copyText(text, '已複製，可以貼到 LINE');
+  }
   try { const r = await liff.shareTargetPicker([{ type: 'text', text: text.slice(0, 4900) }], { isMultiple: true }); toast(r ? '已傳到 LINE' : '已取消'); }
   catch (e) { toast('傳送失敗：' + e.message); }
 }
@@ -2270,7 +2302,8 @@ async function renderDetail(id) {
 function textList(w) {
   return [`🙏 ${w.title}`, `共 ${w.total} 位福音朋友，${w.filled} 個排已填`, '']
     .concat(w.list.filter(g => g.names.length).map(g => `【${g.name}】${g.names.length} 位\n${g.names.map(n => n.name).join('、')}`))
-    .concat(w.list.some(g => !g.names.length) ? ['', `還沒有名單：${w.list.filter(g => !g.names.length).map(g => g.name).join('、')}`] : []).join('\n');
+    .concat(w.list.some(g => !g.names.length) ? ['', `還沒有名單：${w.list.filter(g => !g.names.length).map(g => g.name).join('、')}`] : [])
+    .concat(w.id ? ['', `👉 打開代禱牆：${wallLink(w)}`] : []).join('\n');
 }
 
 function drawDetail(w) {
