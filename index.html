@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F2F1E4">
+<meta name="theme-color" content="#FDF8EE">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="description" content="個人代禱卡＋小區代禱牆：每天為福音朋友代禱，以小排為單位建立代禱牆，一鍵傳到 LINE 群組。">
 <meta property="og:type" content="website">
@@ -28,8 +28,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- 楷體字型不擋畫面：先用系統字顯示，字型下載好再換上 -->
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap"></noscript>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700&display=swap"></noscript>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://api.line.me" crossorigin>
@@ -38,26 +38,31 @@
 <script async src="https://static.line-scdn.net/liff/edge/2/sdk.js" id="liff-sdk"></script>
 <style>
   :root {
-    /* 延續「金香壇代禱卡」：米白紙色、石榴紅、楷體、石榴籽 */
-    --paper: #F2F1E4;       /* 頁面底色 */
-    --sheet: #FBFAF2;       /* 卡片紙 */
-    --ink: #2E322F;
-    --muted: #767B73;
-    --line: #A8ACA4;        /* 外框 */
-    --rule: #D9D8CC;        /* 內部分隔 */
-    --olive: #B6A359; --olive-ink: #8A7A2E; --leaf: #8DB38A;
+    /* 「金香壇代禱卡」品牌風格指南：米白 70%、紅色系 20%、綠與金 10%；不用冷色 */
+    --paper: #FDF8EE;       /* 米白：底色、大面積 */
+    --sheet: #FFFCF6;       /* 卡片紙 */
+    --apricot: #F3E7D3;     /* 暖杏：區塊底色 */
+    --flesh: #F8E6C8;       /* 石榴果肉 */
+    --ink: #2A2523;         /* 墨黑：標題與內文 */
+    --muted: #7D716A;
+    --line: #B5ADA6;        /* 圓角格子卡的細線 */
+    --rule: #E6DCCD;
+    --pom-ring: #C25B5B;    /* 粉石榴：輔色、裝飾 */
+    --gold: #D4BC70;        /* 金葉：少量點綴 */
+    --olive: #D4BC70; --olive-ink: #B8892F;   /* 琥珀金：金色小字、細線 */
+    --leaf: #9FB89A; --leaf-ink: #5F7A5A;     /* 葉綠／橄欖綠 */
     --line-green: #06C755; --share-ink: #0B8F45;
-    --stamp: #A12A3C;
-    --kai: "LXGW WenKai TC", "Kaiti TC", "BiauKai", "DFKai-SB", serif;
-    --sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
-    /* 每面代禱牆的色調（預設石榴紅） */
-    --bar: #A12A3C; --g2: #6F1A28; --pill: #E7C9CD;
+    --stamp: #A23538;
+    --kai: "Noto Serif TC", "Songti TC", "PMingLiU", "MingLiU", serif;
+    --sans: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+    /* 每面代禱牆的色調（預設石榴紅／酒紅／蜜桃粉） */
+    --bar: #A23538; --g2: #6E2328; --pill: #F1C9C4;
   }
-  /* 深色主題（延續金香壇代禱卡的深色配色） */
+  /* 深色主題：同一組暖色，換成夜裡的紙 */
   :root[data-mode="dark"] {
-    --paper: #1D1A19; --sheet: #262220; --ink: #EDE9DF; --muted: #A6A198; --line: #4E4A46; --rule: #3A3532;
-    --olive: #C9B66A; --olive-ink: #C9B66A; --leaf: #7FA27C; --share-ink: #3DD374; --stamp: #E0707F;
-    --bar: #D55A6B; --g2: #F2929E; --pill: #4A2A30;
+    --paper: #1F1A19; --sheet: #28211F; --apricot: #322826; --flesh: #4A3A33; --ink: #F3E7D3; --muted: #B3A497; --line: #5C504A; --rule: #3B322F;
+    --pom-ring: #C25B5B; --gold: #D4BC70; --olive: #D4BC70; --olive-ink: #D9B868; --leaf: #8FA88A; --leaf-ink: #A9C1A3; --share-ink: #3DD374; --stamp: #E07A7A;
+    --bar: #C9504F; --g2: #F1C9C4; --pill: #4A2A2C;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
@@ -494,6 +499,68 @@
     .card-hero h1, .hero h1 { font-size: 1.35rem; letter-spacing: .08em; }
   }
   @media (prefers-reduced-motion: reduce) { .tour-hole, .toast, .switch span, .switch span::after { transition: none; } .name.fresh, .loading .dot { animation: none; } }
+
+  /* ================= 品牌風格（依「金香壇代禱卡」原作與品牌風格指南） ================= */
+  html, body { font-family: var(--kai); line-height: 1.9; }
+  body { font-weight: 400; }
+  h1, h2, h3, .card > h2, h2.sec { letter-spacing: .12em; }
+  header.top .logo { --logo-bg: var(--paper); }
+  header.top .logo svg { filter: none; }
+  header.top h1 { font-weight: 700; letter-spacing: .06em; }
+  header.top .sub { letter-spacing: .12em; font-size: .78rem; }
+  .hero.brand-hero h1.long { letter-spacing: .16em; }
+  /* 按鈕：三個圓角、一個小角 */
+  .btn { border-radius: 22px 22px 6px 22px; letter-spacing: .12em; }
+  .btn.small { border-radius: 16px 16px 4px 16px; }
+  .tabs button.tab-new { border-radius: 18px 18px 4px 18px; font-family: var(--kai); }
+  .btn.huge, .huge-sync { border-radius: 30px 30px 8px 30px !important; }
+  /* 頁首主視覺：大石榴沿邊裁切＋細線標籤框（壓住石榴圖） */
+  .hero.brand-hero { display: flex; align-items: center; justify-content: flex-end; min-height: 200px; background: var(--paper); border: 1px solid var(--rule); box-shadow: none; border-radius: 22px; }
+  .hero.brand-hero .art { position: absolute; inset: 0; }
+  .hero.brand-hero .art svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform: none; display: block; will-change: transform; }
+  .hero.brand-hero .label { position: relative; z-index: 1; margin: 26px 6% 26px auto; max-width: 58%; padding: 14px 20px; border: 1px solid var(--line); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 88%, transparent); text-align: center; }
+  .hero.brand-hero h1 { font-weight: 500; letter-spacing: .3em; font-size: 1.55rem; line-height: 1.5; color: var(--ink); margin: 0; }
+  .hero.brand-hero .tag { border: 0; color: var(--bar); letter-spacing: .3em; font-size: 12px; padding: 0; }
+  .card-hero.brand-hero h1 { font-size: 1.9rem; display: flex; flex-direction: column; letter-spacing: .32em; text-indent: .32em; }
+  .card-hero.brand-hero .date { position: absolute; right: 6%; bottom: 8px; margin: 0; z-index: 1; font-size: 11px; letter-spacing: .3em; color: var(--muted); }
+  /* 每天的圓角格子卡：主日－家人；細灰線、2 欄；角落壓石榴或葉子 */
+  .pcard { background: transparent; border: 0; border-radius: 0; padding: 6px 2px 10px; overflow: visible; }
+  .pcard::before { display: none; }
+  .pcard .head { justify-content: center; margin-bottom: 12px; }
+  .pcard .head h2 { width: auto; font-weight: 500; font-size: 1.5rem; letter-spacing: .3em; color: var(--ink); text-align: center; margin: 6px 0 0; }
+  .pcard .head h2 .wd { font-size: inherit; color: inherit; letter-spacing: inherit; }
+  .pcard .head h2 .dash { letter-spacing: 0; margin: 0 .1em 0 -.2em; color: var(--muted); }
+  .pcard .head .tag { align-self: center; border-radius: 10px 10px 3px 10px; color: var(--bar); border-color: var(--bar); }
+  .grid { border: 1.5px solid var(--line); border-radius: 30px; background: var(--sheet); }
+  .cell, .cell-in { border-right-color: var(--line); border-bottom-color: var(--line); font-family: var(--kai); letter-spacing: .06em; }
+  .cell::before { border-color: var(--line); }
+  .cell.done::before { background: var(--bar); border-color: var(--bar); }
+  .grid-wrap { position: relative; }
+  .gdeco { position: absolute; width: 58px; height: 58px; z-index: 2; pointer-events: auto; cursor: pointer; }
+  .gdeco svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .gdeco.is-pom { width: 54px; height: 54px; }
+  .gdeco.g-tl { left: -18px; top: -30px; } .gdeco.g-tr { right: -16px; top: -32px; }
+  .gdeco.g-bl { left: -16px; bottom: -16px; } .gdeco.g-br { right: -12px; bottom: -18px; }
+  /* 分隔線：細紅線中間一顆小石榴 */
+  .orn { gap: 10px; }
+  .orn i, .orn i:last-child { height: 1px; background: var(--bar); opacity: .7; }
+  .orn .orn-pom { width: 26px; height: 26px; display: block; cursor: pointer; }
+  .orn .orn-pom svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .verse { border-left: 0; text-align: center; padding: 0 6px; letter-spacing: .12em; font-size: .92rem; }
+  .verse cite { letter-spacing: .3em; }
+  /* LINE 圖卡上方橫幅 */
+  .lc .img.brand-banner { background: var(--paper); }
+  .lc .img.brand-banner > svg:first-child { left: 0; top: 0; width: 100%; height: 100%; transform: none; }
+  .lc .img.brand-banner .ln { left: auto; right: 6%; top: 22%; bottom: 22%; width: 42%; flex-direction: column; gap: 0; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 90%, transparent); }
+  .lc .img.brand-banner .ln b { font-weight: 500; letter-spacing: .3em; text-indent: .3em; font-size: 6cqw; line-height: 1.45; }
+  .lc .img.brand-banner .ln b:first-child { font-size: 3.4cqw; color: var(--bar); }
+  /* 動態：碰到石榴彈跳、碰到葉子轉動（只用在圖案上） */
+  @keyframes pomBounce { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-10%) scale(1.06, .95); } 55% { transform: translateY(0) scale(.96, 1.04); } 75% { transform: translateY(-3%); } 100% { transform: none; } }
+  @keyframes leafTurn { 0% { transform: rotate(0); } 40% { transform: rotate(-16deg); } 75% { transform: rotate(9deg); } 100% { transform: rotate(0); } }
+  .d-tap.bounce, .d-pom.bounce { animation: pomBounce .7s ease; transform-box: fill-box; transform-origin: 50% 90%; }
+  .d-tap.turn, .d-leaf.turn { animation: leafTurn .8s ease; transform-box: fill-box; transform-origin: 50% 100%; }
+  .brand-art .d-pom, .brand-art .d-leaf { cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .d-tap.bounce, .d-pom.bounce, .d-tap.turn, .d-leaf.turn { animation: none; } }
 </style>
 </head>
 <body>
@@ -610,7 +677,7 @@ function armThen(btn, label, fn) {
 
 /* ================= 代禱牆色調 ================= */
 const THEMES = {
-  pom:   { name: '石榴紅', bar: '#A12A3C', g2: '#6F1A28', pill: '#E7C9CD' },
+  pom:   { name: '石榴紅', bar: '#A23538', g2: '#6E2328', pill: '#F1C9C4' },
   olive: { name: '橄欖金', bar: '#8A7A2E', g2: '#5E5320', pill: '#EDE4C4' },
   leaf:  { name: '葉綠',   bar: '#4E7F4B', g2: '#2F5530', pill: '#D6E6D3' },
   sky:   { name: '天藍',   bar: '#4F7FA3', g2: '#2E5573', pill: '#D5E3EE' },
@@ -625,7 +692,7 @@ const themeOf = w => THEMES[w && w.theme] || THEMES.pom;
 /* 淺色／深色：記住使用者的選擇，沒選過就跟著手機設定 */
 const MODE_KEY = 'pw.mode';
 const isDark = () => document.documentElement.dataset.mode === 'dark';
-const DARK_TONES = { pom: { bar: '#D55A6B', g2: '#F2929E', pill: '#4A2A30' }, olive: { bar: '#C9B66A', g2: '#E3D28E', pill: '#3D3820' }, leaf: { bar: '#7FA27C', g2: '#A9CCA5', pill: '#25362A' }, sky: { bar: '#8FB5D6', g2: '#B9D3EA', pill: '#22313F' },
+const DARK_TONES = { pom: { bar: '#C9504F', g2: '#F1C9C4', pill: '#4A2A2C' }, olive: { bar: '#C9B66A', g2: '#E3D28E', pill: '#3D3820' }, leaf: { bar: '#7FA27C', g2: '#A9CCA5', pill: '#25362A' }, sky: { bar: '#8FB5D6', g2: '#B9D3EA', pill: '#22313F' },
   plum: { bar: '#A98BC9', g2: '#CDB8E3', pill: '#352A45' }, amber: { bar: '#D9925A', g2: '#EFC29B', pill: '#43301F' }, teal: { bar: '#5FB3B0', g2: '#9FD6D2', pill: '#1F3A3A' },
   navy: { bar: '#7F9BD0', g2: '#B2C4E6', pill: '#232D44' }, rose: { bar: '#D9829F', g2: '#F0B4C8', pill: '#45283A' }, earth: { bar: '#BC9670', g2: '#DCC2A3', pill: '#3A2E22' } };
 const tone = t => isDark() ? (DARK_TONES[Object.keys(THEMES).find(k => THEMES[k] === t)] || DARK_TONES.pom) : t;
@@ -658,34 +725,73 @@ function goHome() {
   location.href = `${location.pathname}${DEMO ? '?demo' : ''}`;
 }
 let CUR_THEME = null;
-const themeVars = t => { const v = tone(t); return `--bar:${v.bar};--g2:${v.g2};--pill:${v.pill}`; };
-function applyTheme(w) { CUR_THEME = w; const t = tone(themeOf(w)); ['bar', 'g2', 'pill'].forEach(k => document.documentElement.style.setProperty('--' + k, t[k])); }
-function resetTheme() { CUR_THEME = null; ['bar', 'g2', 'pill'].forEach(k => document.documentElement.style.removeProperty('--' + k)); }
+// 石榴外皮（粉石榴）跟著色調：預設石榴紅用品牌色 #C25B5B，其他色調用主色調淡一點
+const ringOf = t => t === THEMES.pom ? '#C25B5B' : `color-mix(in srgb, ${tone(t).bar} 72%, #fff)`;
+const themeVars = t => { const v = tone(t); return `--bar:${v.bar};--g2:${v.g2};--pill:${v.pill};--pom-ring:${ringOf(t)}`; };
+function applyTheme(w) { CUR_THEME = w; const th = themeOf(w), t = tone(th); ['bar', 'g2', 'pill'].forEach(k => document.documentElement.style.setProperty('--' + k, t[k])); document.documentElement.style.setProperty('--pom-ring', ringOf(th)); }
+function resetTheme() { CUR_THEME = null; ['bar', 'g2', 'pill', 'pom-ring'].forEach(k => document.documentElement.style.removeProperty('--' + k)); }
 const SITE = /^https:/.test(location.protocol) ? new URL('.', location.href).href.split('?')[0] : 'https://isaiahovercomer.github.io/line-prayer-wall/'; // 圖卡橫幅圖片跟著目前網址（GitHub Pages 或 Cloudflare Pages 都可以）
 
 /** 剖開的石榴（顏色跟著代禱牆色調） */
+/* ===== 品牌插畫（依「金香壇代禱卡」原作：扁平的石榴與葉子，大石榴沿邊裁切、沿對角散落，文字區保持乾淨） ===== */
+const BR = { ring: 'var(--pom-ring)', deep: 'var(--bar)', flesh: 'var(--flesh)', leaf: 'var(--leaf)', gold: 'var(--gold)', peach: 'var(--pill)' };
+const rngOf = seed => { let s = seed; return () => (s = (s * 9301 + 49297) % 233280) / 233280; };
+const f1 = n => n.toFixed(1);
+/** 剖半石榴：粉石榴外皮、米黃果肉、兩色石榴籽、一小片金色 */
+function halfPom(cx, cy, r, seed = 3) {
+  const rnd = rngOf(seed), inner = r * 0.84, step = r * 0.165, seeds = [];
+  for (let y = cy - inner; y <= cy + inner; y += step) for (let x = cx - inner; x <= cx + inner; x += step * 0.92) {
+    const jx = x + (rnd() - .5) * step * .55, jy = y + (rnd() - .5) * step * .55;
+    if (Math.hypot(jx - cx, jy - cy) > inner * 0.84 || rnd() < .1) continue;
+    const rx = r * (0.058 + rnd() * .018), ry = r * (0.088 + rnd() * .02), rot = (rnd() * 180).toFixed(0);
+    seeds.push(`<ellipse cx="${f1(jx)}" cy="${f1(jy)}" rx="${f1(rx)}" ry="${f1(ry)}" transform="rotate(${rot} ${f1(jx)} ${f1(jy)})" fill="${rnd() > .42 ? BR.deep : BR.ring}"/>`);
+  }
+  return `<g class="d-pom"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${BR.ring}"/><circle cx="${cx}" cy="${cy}" r="${f1(inner)}" fill="${BR.flesh}"/>${seeds.join('')}`
+    + `<rect x="${f1(cx + r * .6)}" y="${f1(cy + r * .58)}" width="${f1(r * .15)}" height="${f1(r * .24)}" rx="${f1(r * .03)}" fill="${BR.gold}" transform="rotate(-38 ${f1(cx + r * .67)} ${f1(cy + r * .7)})"/></g>`;
+}
+/** 整顆石榴：扁平圓果＋小冠 */
+function wholePom(cx, cy, r, fill, rot = 0) {
+  const P = (dx, dy) => `${f1(cx + dx * r)},${f1(cy + dy * r)}`;
+  return `<g class="d-pom" transform="rotate(${rot} ${cx} ${cy})"><polygon points="${[P(-.26, -.86), P(-.24, -1.16), P(-.09, -1), P(0, -1.2), P(.09, -1), P(.24, -1.16), P(.26, -.86)].join(' ')}" fill="${fill}"/>`
+    + `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/><ellipse cx="${f1(cx)}" cy="${f1(cy - r * .96)}" rx="${f1(r * .1)}" ry="${f1(r * .06)}" fill="${BR.peach}"/></g>`;
+}
+/** 葉子：杏仁形＋淺色葉脈 */
+function leafG(x, y, len, rot, fill = BR.leaf) {
+  const w = len * .32;
+  return `<g class="d-leaf" transform="translate(${x} ${y}) rotate(${rot})"><path d="M0 0C${f1(w)} ${f1(-len * .3)} ${f1(w)} ${f1(-len * .72)} 0 ${-len}C${f1(-w)} ${f1(-len * .72)} ${f1(-w)} ${f1(-len * .3)} 0 0Z" fill="${fill}"/>`
+    + `<path d="M0 ${f1(-len * .06)}L0 ${f1(-len * .9)}" stroke="#fff" stroke-opacity=".55" stroke-width="${f1(Math.max(1, len * .03))}" stroke-linecap="round"/></g>`;
+}
+/** 一小把葉子（三片） */
+const sprigG = (x, y, len, rot, fill) => `<g transform="translate(${x} ${y}) rotate(${rot})">${leafG(0, 0, len, -32, fill)}${leafG(0, 0, len * 1.08, 4, fill)}${leafG(0, 0, len * .9, 38, fill)}</g>`;
+/** 頁首與 LINE 圖卡的主視覺：大石榴沿邊裁切、葉子沿對角散落，右側留給文字 */
+const HERO_ART = `<svg class="brand-art" viewBox="0 0 400 210" preserveAspectRatio="xMinYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  ${wholePom(214, -26, 82, BR.ring, 168)}
+  ${leafG(18, 70, 66, 24)}${leafG(118, 96, 58, 30)}
+  ${halfPom(36, 128, 76, 5)}
+  ${wholePom(180, 236, 66, BR.deep, -14)}
+  ${sprigG(120, 196, 40, -40, BR.leaf)}${leafG(372, 200, 40, -160, BR.gold)}
+</svg>`;
+/** 標誌：單色半剖石榴（圓圈＋石榴籽），兩色以內 */
 const POM_SVG = (() => {
-  const seeds = [];
-  [[0, 1], [15, 6], [30, 12], [45, 18], [58, 23]].forEach(([r, n], ring) => {
-    for (let i = 0; i < n; i++) {
-      if (ring > 1 && (i * 3 + ring) % 8 === 2) continue; // 留白＝白色隔膜
-      const a = (i / n) * Math.PI * 2 + ring * 0.45, x = 100 + r * Math.cos(a), y = 112 + r * Math.sin(a) * 0.96;
-      const deep = (i + ring) % 3 === 0;
-      seeds.push(`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="6.4" ry="8.6" transform="rotate(${(a * 57.3 + 90).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" style="fill:var(--${deep ? 'g2' : 'bar'})"/>`
-        + `<ellipse cx="${(x - 1.8).toFixed(1)}" cy="${(y - 2.6).toFixed(1)}" rx="1.6" ry="2.4" fill="#fff" opacity=".45"/>`);
-    }
-  });
-  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <path d="M128 40c16-24 44-30 58-26-6 20-28 40-58 26z" fill="#8DB38A"/><path d="M128 40c18-10 34-18 52-22" stroke="#6E9A6B" stroke-width="2" fill="none"/>
-    <path d="M84 36l6-20 10 12 10-12 6 20z" style="fill:var(--g2)"/>
-    <circle cx="100" cy="112" r="82" style="fill:var(--pill);stroke:var(--bar)" stroke-width="6"/>
-    <circle cx="100" cy="112" r="71" fill="#F8EEEA"/>
-    ${seeds.join('')}
-  </svg>`;
+  const rnd = rngOf(11), seeds = [];
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.39996, rr = 58 * Math.sqrt((i + .5) / 26), x = 100 + rr * Math.cos(a), y = 100 + rr * Math.sin(a);
+    seeds.push(`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="7" ry="10.5" transform="rotate(${(rnd() * 180).toFixed(0)} ${f1(x)} ${f1(y)})" fill="var(--logo-ink, var(--g2))"/>`);
+  }
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="100" cy="100" r="86" fill="var(--logo-bg, var(--paper))" stroke="var(--logo-ink, var(--g2))" stroke-width="12"/>${seeds.join('')}</svg>`;
 })();
+/** 圓角格子卡角落壓一顆石榴或一片葉子（每天位置不同，像原作） */
+function gridDeco(i) {
+  const pom = `<svg viewBox="0 0 80 80">${i % 3 === 1 ? halfPom(40, 40, 34, 7 + i) : wholePom(40, 44, 28, i % 2 ? BR.ring : BR.deep, -12)}</svg>`;
+  const leaf = `<svg viewBox="0 0 80 80">${i % 2 ? leafG(30, 70, 62, 32, BR.gold) : sprigG(40, 72, 34, -10, BR.leaf)}</svg>`;
+  const at = [['g-tl', 'g-br'], ['g-tr', 'g-bl'], ['g-bl', 'g-tr']][i % 3];
+  return `<span class="gdeco ${at[0]} d-tap" aria-hidden="true">${leaf}</span><span class="gdeco ${at[1]} d-tap is-pom" aria-hidden="true">${pom}</span>`;
+}
+/** 分隔線中間的一顆小石榴 */
+const MINI_POM = `<svg viewBox="0 0 40 40" aria-hidden="true">${wholePom(20, 23, 13, BR.deep)}</svg>`;
 const pomSvg = () => POM_SVG;
 /** 圖卡上方的石榴橫幅（LINE 圖卡用同一張圖的 PNG） */
-const bannerHtml = () => `<span class="img" aria-hidden="true">${pomSvg()}${scatterSeeds(10, 11)}<span class="bsprig">${SPRIG_SVG}</span><span class="ln"><span class="baltar">${ALTAR_SVG}</span><b>同心代禱</b></span></span>`;
+const bannerHtml = () => `<span class="img brand-banner" aria-hidden="true">${HERO_ART}<span class="ln"><b>金香壇</b><b>同心代禱</b></span></span>`;
 const splitVerse = v => { const m = /^「(.+)」\s*(.*)$/.exec(String(v || '').trim()); return m ? { text: m[1], ref: m[2] } : { text: String(v || '').trim(), ref: '' }; };
 
 const VERSES = [
@@ -1164,10 +1270,9 @@ function bindMembers(w, redraw) {
 
 function heroHtml(w) {
   const seeds = w.list.map(g => `<span class="seed ${gcount(g) ? 'f' : ''}"></span>`).join('');
-  return `<section class="hero">
-      <div class="art">${pomSvg()}</div>
-      <div class="label">${w.tag ? `<span class="tag">${esc(w.tag)}</span>` : ''}<h1>${esc(w.title)}</h1></div>
-      <span class="sprig">${SPRIG_SVG}</span>${scatterSeeds(8, 5)}
+  return `<section class="hero brand-hero">
+      <div class="art">${HERO_ART}</div>
+      <div class="label">${w.tag ? `<span class="tag">${esc(w.tag)}</span>` : ''}<h1 class="${String(w.title).length > 6 ? 'long' : ''}">${esc(w.title)}</h1></div>
     </section>
     ${w.desc ? `<p class="intro">${esc(w.desc)}</p>` : ''}
     <div class="stats">
@@ -1526,13 +1631,13 @@ const scatterSeeds = (n = 9, seed = 7) => {
   }).join('')}</svg>`;
 };
 /** 花飾分隔線：線—三顆石榴籽—線 */
-const ornament = () => `<div class="orn" aria-hidden="true"><i></i><b></b><b class="d"></b><b></b><i></i></div>`;
+const ornament = () => `<div class="orn" aria-hidden="true"><i></i><span class="orn-pom d-tap">${MINI_POM}</span><i></i></div>`;
 const todayText = () => { const d = new Date(); return `${d.getMonth() + 1}月${d.getDate()}日・${dayLabel(d.getDay())}`; };
 /** 代禱卡頁首：石榴＋題字＋金香壇 */
-const cardHeroHtml = () => `<section class="hero card-hero">
-    <div class="art">${pomSvg()}</div>
-    <div class="label"><span class="altar">${ALTAR_SVG}</span><span class="tag">金香壇代禱</span><h1>我的代禱卡</h1><p class="date">${todayText()}</p></div>
-    <span class="sprig">${SPRIG_SVG}</span>${scatterSeeds(8, 3)}
+const cardHeroHtml = () => `<section class="hero card-hero brand-hero">
+    <div class="art">${HERO_ART}</div>
+    <div class="label"><h1><span>金香壇</span><span>代禱卡</span></h1></div>
+    <p class="date">${todayText()}</p>
   </section>`;
 
 /* ================= 一鍵：複製文字／存成圖片／傳到 LINE ================= */
@@ -1711,7 +1816,7 @@ function renderCard() {
   if (CARD_MODE === 'edit') {
     const n = CARD_DRAFT.names;
     body = `<label class="field cat-edit"><span>這一天的類別</span><input id="cat-in" maxlength="8" value="${esc(CARD_DRAFT.cat)}"></label>
-      <div class="grid">${n.map((x, i) => `<input class="cell-in" data-ci="${i}" maxlength="20" value="${esc(x)}" placeholder="名字或暱稱" aria-label="第 ${i + 1} 格">`).join('')}</div>
+      <div class="grid-wrap">${gridDeco(CARD_SEL)}<div class="grid">${n.map((x, i) => `<input class="cell-in" data-ci="${i}" maxlength="20" value="${esc(x)}" placeholder="名字或暱稱" aria-label="第 ${i + 1} 格">`).join('')}</div></div>
       <p class="hint">清空格子就是刪除。名字只有你自己看得到，放上代禱牆時才會讓別人看到。</p>
       <div class="actions"><button class="btn small" id="cell-add">＋ 新增格子</button><button class="btn small send" id="edit-save">儲存並更新</button><button class="btn small ghost" id="edit-cancel">取消</button></div>`;
   } else if (CARD_MODE === 'paste') {
@@ -1733,7 +1838,7 @@ function renderCard() {
     const slots = d.names.slice(); while (slots.length < 12 || slots.length % 2) slots.push('');
     body = `<div class="seeds" aria-hidden="true">${d.names.map(n => `<span class="seed ${marked.has(n) ? 'f' : ''}"></span>`).join('')}</div>
       <p class="count">${d.names.length ? `已代禱 ${marked.size}／${d.names.length}` : '這一天還沒有名字'}</p>
-      <div class="grid">${slots.map(n => n ? `<div class="cell ${marked.has(n) ? 'done' : ''}"><button class="mk" data-mark="${esc(n)}" aria-pressed="${marked.has(n)}"><span>${esc(n)}</span>${ON_WALL[n] ? `<span class="wb" title="已放上：${esc(ON_WALL[n].join('、'))}">牆</span>` : ''}</button><button class="lt no-shot" data-letter="${esc(n)}" aria-label="寫信給 ${esc(n)}" title="寫信給 ${esc(n)}">${ICON_LETTER}</button></div>` : `<div class="cell empty-cell" aria-hidden="true"></div>`).join('')}</div>
+      <div class="grid-wrap">${gridDeco(sel)}<div class="grid">${slots.map(n => n ? `<div class="cell ${marked.has(n) ? 'done' : ''}"><button class="mk" data-mark="${esc(n)}" aria-pressed="${marked.has(n)}"><span>${esc(n)}</span>${ON_WALL[n] ? `<span class="wb" title="已放上：${esc(ON_WALL[n].join('、'))}">牆</span>` : ''}</button><button class="lt no-shot" data-letter="${esc(n)}" aria-label="寫信給 ${esc(n)}" title="寫信給 ${esc(n)}">${ICON_LETTER}</button></div>` : `<div class="cell empty-cell" aria-hidden="true"></div>`).join('')}</div></div>
       ${d.names.length ? `<p class="hint no-shot">點名字標記今天已經為他禱告；點信封寫一封「流通神聖的愛」的信給他，存好後可以傳到他的 LINE。標「牆」的已經放上團體代禱牆。</p>` : `<p class="empty">這一天的名單是空的，點「編輯名單」加入名字。</p>`}
       <div class="no-shot">
       <div class="actions">
@@ -1749,8 +1854,8 @@ function renderCard() {
   }
   $('panel').innerHTML = `${cardHeroHtml()}${migrateNote()}${pend}${GUEST && !PENDING_IMPORT && !MIGRATING ? guestNote() : ''}${oldHelpNote()}${dayNav}
     <div id="card-shot">
-    <section class="pcard">${scatterSeeds(6, 13)}
-      <div class="head"><span class="wd">${dayLabel(sel)}</span>${sel === today ? '<span class="tag">今天</span>' : ''}<h2>${esc(d.cat)}</h2></div>
+    <section class="pcard">
+      <div class="head"><h2><span class="wd">${dayLabel(sel)}</span><span class="dash">－</span>${esc(d.cat)}</h2>${sel === today ? '<span class="tag">今天</span>' : ''}</div>
       ${body}
     </section>
     ${ornament()}
@@ -1830,9 +1935,9 @@ function cardPoster(sel) {
   const slots = d.names.slice(); while (slots.length < 6 || slots.length % 2) slots.push('');
   return offscreen(`<div class="poster-card">
     ${cardHeroHtml()}
-    <section class="pcard">${scatterSeeds(6, 13)}
-      <div class="head"><span class="wd">${dayLabel(sel)}</span><h2>${esc(d.cat)}</h2></div>
-      <div class="grid">${slots.map(n => n ? `<div class="cell ${marked.has(n) ? 'done' : ''}"><span class="mk"><span>${esc(n)}</span></span></div>` : '<div class="cell empty-cell"></div>').join('')}</div>
+    <section class="pcard">
+      <div class="head"><h2><span class="wd">${dayLabel(sel)}</span><span class="dash">－</span>${esc(d.cat)}</h2></div>
+      <div class="grid-wrap">${gridDeco(sel)}<div class="grid">${slots.map(n => n ? `<div class="cell ${marked.has(n) ? 'done' : ''}"><span class="mk"><span>${esc(n)}</span></span></div>` : '<div class="cell empty-cell"></div>').join('')}</div></div>
     </section>
     ${ornament()}
     <blockquote class="verse">${esc(CARD_VERSE.text)}<cite>${esc(CARD_VERSE.ref)}</cite></blockquote>
@@ -2583,6 +2688,27 @@ function endTour(silent) {
   TOUR = null;
 }
 
+
+/* 品牌動態：碰到石榴彈跳、碰到葉子轉動；捲動時頁首圖案微微飄移（只動圖案，不動文字） */
+(function brandMotion() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('.d-pom, .d-leaf, .d-tap');
+    if (!t) return;
+    const cls = t.classList.contains('d-leaf') || (t.classList.contains('d-tap') && !t.classList.contains('is-pom') && !t.classList.contains('orn-pom')) ? 'turn' : 'bounce';
+    t.classList.remove(cls); void t.getBoundingClientRect(); t.classList.add(cls);
+    setTimeout(() => t.classList.remove(cls), 900);
+  });
+  let ticking = false;
+  addEventListener('scroll', () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const y = Math.min(scrollY, 400);
+      document.querySelectorAll('.brand-hero .brand-art').forEach(svg => { svg.style.transform = `translateY(${(y * 0.06).toFixed(1)}px)`; });
+    });
+  }, { passive: true });
+})();
 main();
 </script>
 </body>
