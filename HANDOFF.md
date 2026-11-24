@@ -1,4 +1,4 @@
-# 交接重點：我的代禱卡．小區代禱牆（2026-11-22）
+# 交接重點：我的代禱卡．小區代禱牆（2026-11-24 更新）
 
 ## 網址與位置
 - 網站：https://praywall.pages.dev/（Cloudflare Pages，專案名 praywall，GitHub `isaiahovercomer/line-prayer-wall` main 推上去就自動部署）
@@ -38,9 +38,26 @@
 - 網址預覽圖 `img/og.jpg`（1200×630）與 og 標籤
 - 代禱牆名單每個名字加信封，點了寫「流通神聖的愛」的信；寫完「從哪裡來就回到哪裡」（`from=praywall&wall=ID` 或 `from=praycard`）
 
+## 11-23～11-24 追加
+- **登入後跳出再進來名單不見**（使用者錄影）：手機 Safari 打開 LINE 之後，留在 Safari 的那個分頁會再跑 LIFF 登入，看起來像「名單沒了」。修法：
+  - `OPENED_IN_LINE`：手機瀏覽器帶 liff.state 又沒登入，就判定是「打開 LINE 後留下的分頁」，不再登入
+  - 沒登入且代禱卡空的時候（`guestNote()`），先顯示「名單在你的 LINE 帳號裡，沒有不見」＋大按鈕「登入 LINE，看我的名單」
+- **Safari 加到主畫面**（`STANDALONE`）：主畫面 App 不能跳到 LINE 再回來，改成 `window.open` 開網頁版 LINE Login，登入完後端把通行證暫放 10 分鐘（`handoff`，鍵 `ho_`+id），主畫面 App 輪詢 `takeHandoff` 拿到就登入；登入那一頁顯示「✓ 登入好了，請回到主畫面…」
+- **品牌風格改版**（照原作代禱卡與品牌風格指南）：
+  - 色票：米白 #FDF8EE、石榴紅 #A23538、粉石榴 #C25B5B、葉綠 #9FB89A、金葉 #D4BC70、墨黑 #2A2523；延伸 酒紅 #6E2328、蜜桃粉 #F1C9C4、橄欖綠 #5F7A5A、暖杏 #F3E7D3、琥珀金 #B8892F；比例 70/20/10、不用冷色
+  - 字型 Noto Serif TC；按鈕三圓角一小角；分隔線＝細紅線＋小石榴；扁平插畫、大石榴裁在邊緣；logo＝單色半顆石榴（`POM_SVG`）
+  - 圖示 `icons/`、預覽圖 `img/og.jpg`、主題橫幅 `img/hero-*`、教學頁 `move.html` 與截圖 `guide/` 都重做
+  - 還保留天藍／墨藍／湖水綠三個冷色主題，使用者還沒決定要不要拿掉
+- **寫信（line-love-letter）**：
+  - 存成圖片分享時不再附檔名（以前 `navigator.share` 帶 `title`，LINE 會多送一則「流通神聖的愛-給某某-日期.png」文字）
+  - 所有信紙上方都不顯示活動名稱（`actLabel()` 回傳空字串，留白保持版面）；LINE 圖卡標題仍有活動名稱
+  - 寫信頁從代禱牆來顯示「‹ 回到代禱牆」
+  - 寫信網站 sw 快取 `loveletter-v19`
+
 ## 還沒做／待確認
 - 真機確認：在 LINE 聊天室點 praywall.pages.dev 能自動登入；從手機瀏覽器按「同步代禱名單」能打開 LINE 並同步
 - 在 LINE 內建瀏覽器裡按「傳代禱牆圖卡」不一定能切到 LINE 小程式（切不過去時可用「傳邀請文字到 LINE」）
+- 真機確認：iPhone 主畫面 App 的登入（handoff）、分享圖片不再多一行檔名
 - 舊站 QR code、教學簡報裡的網址之後要換成新站
 - GitHub Pages 舊網址（isaiahovercomer.github.io/line-prayer-wall）還開著，確認新站沒問題後可關掉
 
