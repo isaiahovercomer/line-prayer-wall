@@ -6,7 +6,7 @@
 - 搬家教學：https://praywall.pages.dev/move
 - LIFF ID `2012412693-LFVpYPMf`，在 LINE Login channel「活動報名」`2012412693`（Provider CITC）
   - LINE Login 的 Callback URL 已加 `https://praywall.pages.dev/`（網頁版 LINE Login 用）
-- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 9 版**
+- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 10 版**（11-26）
   - 網頁應用程式網址 `https://script.google.com/macros/s/AKfycbzftHK_A8R2ZggkERNxaZV2tahMPvc3nNjHj5YiRt3zjenPhrnujr43Ko49A8StzGky6w/exec`
   - 指令碼屬性 `LINE_CHANNEL_SECRET`（使用者自己在總管理頁貼的，網頁登入要用）、`OLD_FB_KEY`（舊站公開金鑰，自動抓）
 - 試算表 `1VFTybOGvUi2nela3RJkbXl44PN1IMbQaRmUoHRW75cU`：代禱牆、代禱名單、發布者（使用者 = 總管理者）、代禱卡、參與紀錄、舊代禱卡、隱藏的 登入
@@ -54,6 +54,13 @@
   - 所有信紙上方都不顯示活動名稱（`actLabel()` 回傳空字串，留白保持版面）；LINE 圖卡標題仍有活動名稱
   - 寫信頁從代禱牆來顯示「‹ 回到代禱牆」
   - 寫信網站 sw 快取 `loveletter-v19`
+
+## 11-26 速度優化（v1.13.0，後端第 10 版）
+- 從 LINE 圖卡打開（`?liff.state=`）且已有通行證：`liffStateShortcut()` 先把網址換成目標，不等 LINE 元件、不再整頁轉一次
+- 首頁 `boot` 拿到的每面代禱牆先存進快取（`seedWalls()`），點進代禱牆直接顯示，背景再更新
+- 第一次用 LINE 身分登入：後端在第一個請求順便回 `newSession`，不再另外跑 `session`（舊後端時前端會背景補拿）
+- 後端：通行證放 CacheService（`ss_`+token，6 小時），不再每次讀整張「登入」表；`touchMember` 30 分鐘內不重寫「最後開啟」
+- Apps Script 每個請求本身約 1～3 秒（冷啟動更久），這是 Google 那邊的底線；能做的是「先顯示快取、背景更新」
 
 ## 還沒做／待確認
 - 真機確認：在 LINE 聊天室點 praywall.pages.dev 能自動登入；從手機瀏覽器按「同步代禱名單」能打開 LINE 並同步
