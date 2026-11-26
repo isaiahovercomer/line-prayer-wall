@@ -561,14 +561,19 @@
   .d-tap.turn, .d-leaf.turn { animation: leafTurn .8s ease; transform-box: fill-box; transform-origin: 50% 100%; }
   .brand-art .d-pom, .brand-art .d-leaf { cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { .d-tap.bounce, .d-pom.bounce, .d-tap.turn, .d-leaf.turn { animation: none; } }
-  /* 版本號：每次改版更新這裡（和 sw.js 的 CACHE 版本號一致） */
-  #app::after { content: "版本 1.12.0・2026-11-26"; display: block; text-align: center; font-size: 11px; letter-spacing: .08em; color: var(--muted); opacity: .75; margin-top: 28px; }
+  /* 版本號：文字由下面 script 的 APP_VERSION／APP_DATE 帶進來，顯示在每頁最下面 */
+  #app::after { content: var(--app-ver, ""); display: block; text-align: center; font-size: 11px; letter-spacing: .08em; color: var(--muted); opacity: .75; margin-top: 28px; }
 </style>
 </head>
 <body>
 <main id="app"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
+// 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
+const APP_VERSION = '1.12.0';
+const APP_DATE = '2026/11/26';
+document.documentElement.style.setProperty('--app-ver', JSON.stringify(`我的代禱卡．小區代禱牆 v${APP_VERSION}（${APP_DATE}）`));
+
 /* ================= 設定 ================= */
 const LIFF_ID = '2012412693-LFVpYPMf';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzftHK_A8R2ZggkERNxaZV2tahMPvc3nNjHj5YiRt3zjenPhrnujr43Ko49A8StzGky6w/exec';

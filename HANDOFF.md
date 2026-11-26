@@ -11,7 +11,7 @@
   - 指令碼屬性 `LINE_CHANNEL_SECRET`（使用者自己在總管理頁貼的，網頁登入要用）、`OLD_FB_KEY`（舊站公開金鑰，自動抓）
 - 試算表 `1VFTybOGvUi2nela3RJkbXl44PN1IMbQaRmUoHRW75cU`：代禱牆、代禱名單、發布者（使用者 = 總管理者）、代禱卡、參與紀錄、舊代禱卡、隱藏的 登入
 - 寫信整合：`isaiahovercomer/line-love-letter`（GitHub Pages），LIFF `2012412693-IhnpCNtr`，常駐活動 `PRAYCARD`
-- 版本 1.12.0：頁面最下面顯示「版本 1.12.0・日期」（index.html 的 `#app::after`、move.html 頁尾），sw.js 快取名 `prayer-wall-1.12.0`，改版時三處一起改
+- 版本 v1.12.0：每頁最下面顯示「我的代禱卡．小區代禱牆 v1.12.0（日期）」（index.html 的 `APP_VERSION`／`APP_DATE`、move.html 頁尾），sw.js 快取名 `prayer-wall-v1.12.0`；改版前執行 `sh scripts/bump-version.sh`（新功能）／`patch`／`major`，三處一起更新（規則也寫在 CLAUDE.md）
 - 版本號用「主版.次版.修補」（語意化版本）：小修正加修補（1.12.0→1.12.1）、新功能加次版並把修補歸零（→1.13.0）、整個大改版加主版（→2.0.0）
 
 ## 舊站「金香壇代禱卡」搬家（已完成）
