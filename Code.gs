@@ -58,6 +58,7 @@ function doPost(e) {
     const guest = req.action === 'claimOld' && !req.session && !req.idToken;
     const user = guest ? { userId: '', displayName: '未登入' } : req.session && req.action !== 'session' ? userFromSession(req.session) : verifyIdToken(req.idToken);
     const own = () => requireOwner(user, req.wallId); // 代禱牆建立者或管理員
+    const viaIdToken = !guest && !(req.session && req.action !== 'session') && req.action !== 'session';
     switch (req.action) {
       case 'session':     out = { ok: true, ...createSession(user) }; break;
       case 'logout':      deleteSession(req.session); out = { ok: true }; break;
@@ -90,6 +91,8 @@ function doPost(e) {
       case 'deleteMyData': out = { ok: true, ...deleteMyData(user) }; break;
       default: throw new Error('未知的動作');
     }
+    // 用 LINE 身分（ID token）登入的第一個請求：順便發平台通行證，前端不用再多跑一趟「session」
+    if (viaIdToken && out && out.ok && user && user.userId) { try { out.newSession = createSession(user); } catch (e) {} }
   } catch (err) {
     out = { ok: false, error: String((err && err.message) || err) };
   }
@@ -126,20 +129,32 @@ function createSession(user) {
     for (let i = data.length - 1; i >= 1; i--) if (data[i][3] instanceof Date && data[i][3] < now) sh.deleteRow(i + 1); // 順手清掉過期的
     sh.appendRow([token, user.userId, user.displayName, exp, now]);
   });
+  cacheSession(token, { userId: user.userId, displayName: user.displayName, exp: exp.getTime() });
   return { token, expires: exp.getTime() };
 }
+/* 通行證放快取（最多 6 小時），每次請求不必再讀整張「登入」工作表 */
+function cacheSession(token, v) { try { CacheService.getScriptCache().put('ss_' + token, JSON.stringify(v), 21600); } catch (e) {} }
 
 function userFromSession(token) {
+  token = String(token || '');
+  try {
+    const hit = CacheService.getScriptCache().get('ss_' + token);
+    if (hit) { const v = JSON.parse(hit); if (v.exp > Date.now()) return { userId: v.userId, displayName: v.displayName }; }
+  } catch (e) {}
   const data = sessionSheet().getDataRange().getValues();
   const now = new Date();
   for (let i = 1; i < data.length; i++) {
-    if (data[i][0] === token && data[i][3] instanceof Date && data[i][3] > now) return { userId: String(data[i][1]), displayName: String(data[i][2]) };
+    if (data[i][0] === token && data[i][3] instanceof Date && data[i][3] > now) {
+      cacheSession(token, { userId: String(data[i][1]), displayName: String(data[i][2]), exp: data[i][3].getTime() });
+      return { userId: String(data[i][1]), displayName: String(data[i][2]) };
+    }
   }
   throw new Error('SESSION_EXPIRED');
 }
 
 function deleteSession(token) {
   if (!token) return;
+  try { CacheService.getScriptCache().remove('ss_' + token); } catch (e) {}
   withLock(() => {
     const sh = sessionSheet(), data = sh.getDataRange().getValues();
     for (let i = data.length - 1; i >= 1; i--) if (data[i][0] === token) sh.deleteRow(i + 1);
@@ -412,7 +427,7 @@ function deleteMyData(user) {
       for (let i = d.length - 1; i >= 1; i--) if (String(d[i][0]) === user.userId) sh.deleteRow(i + 1);
     });
     const ssh = sessionSheet(), sd = ssh.getDataRange().getValues();
-    for (let i = sd.length - 1; i >= 1; i--) if (String(sd[i][1]) === user.userId) ssh.deleteRow(i + 1);
+    for (let i = sd.length - 1; i >= 1; i--) if (String(sd[i][1]) === user.userId) { try { CacheService.getScriptCache().remove('ss_' + sd[i][0]); } catch (e) {} ssh.deleteRow(i + 1); }
     const osh = SpreadsheetApp.getActive().getSheetByName(OLD.SHEET); // 舊代禱卡：只清掉「接回者」紀錄，舊名單本身屬於同步碼持有人
     if (osh && osh.getLastRow() > 1) {
       const o = osh.getRange(2, 6, osh.getLastRow() - 1, 2).getValues();
@@ -514,6 +529,9 @@ function membersOf(wallId) {
 function touchMember(user, wallId) {
   try {
     const m = memberOf(user.userId, wallId); if (!m.index) return;
+    // 寫入試算表很慢：30 分鐘內打開過就不再更新「最後開啟」
+    const last = m.row[2] instanceof Date ? m.row[2].getTime() : 0;
+    if (Date.now() - last < 30 * 60e3 && (!user.displayName || String(m.row[4] || '') === user.displayName)) return;
     joinedSheet().getRange(m.index, 3).setValue(new Date());
     if (user.displayName && String(m.row[4] || '') !== user.displayName) joinedSheet().getRange(m.index, 5).setValue(user.displayName);
   } catch (e) {}

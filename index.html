@@ -570,7 +570,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.13.0';
 const APP_DATE = '2026/11/26';
 document.documentElement.style.setProperty('--app-ver', JSON.stringify(`我的代禱卡．小區代禱牆 v${APP_VERSION}（${APP_DATE}）`));
 
@@ -578,6 +578,20 @@ document.documentElement.style.setProperty('--app-ver', JSON.stringify(`我的�
 const LIFF_ID = '2012412693-LFVpYPMf';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzftHK_A8R2ZggkERNxaZV2tahMPvc3nNjHj5YiRt3zjenPhrnujr43Ko49A8StzGky6w/exec';
 
+/* 從 LINE 圖卡打開（liff.line.me/…?wall=X）：LINE 先開 ?liff.state=%3Fwall%3DX，要等 LINE 元件初始化後再整頁轉到 ?wall=X，等於多載入一次。
+   已經有通行證時，先自己把網址換成目標網址（保留 # 後面 LINE 給的資料），省掉這次轉頁和等待。 */
+(function liffStateShortcut() {
+  try {
+    const q = new URLSearchParams(location.search), st = q.get('liff.state');
+    if (!st || !/LIFF\//i.test(navigator.userAgent)) return;
+    const ss = JSON.parse(localStorage.getItem('pw.session') || 'null');
+    if (!ss || !(ss.expires > Date.now() + 60000)) return;
+    const t = new URL(st, location.origin + location.pathname);
+    if (t.origin !== location.origin || t.pathname !== location.pathname) return;
+    q.delete('liff.state'); t.searchParams.forEach((v, k) => q.set(k, v));
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  } catch (e) {}
+})();
 const PARAMS = new URLSearchParams(location.search);
 // 還沒設定好，或網址有 ?demo：用範例資料預覽
 const DEMO = LIFF_ID.startsWith('請填') || PARAMS.has('demo');
@@ -925,6 +939,8 @@ async function api(action, data = {}) {
   else if (s) body.session = s.token; else { await LIFF_READY; body.idToken = liff.getIDToken(); }
   const r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
   const j = await r.json();
+  if (j.ok && j.newSession) { setSession(j.newSession); try { sessionStorage.removeItem('pw.logintry'); } catch (e) {} }   // 用 LINE 身分登入的第一個請求，後端順便發通行證（省掉一次來回）
+  else if (j.ok && body.idToken && action !== 'session' && !getSession()) api('session').then(setSession).catch(() => {});   // 舊版後端：背景補拿通行證
   if (!j.ok) {
     if (j.error === 'SESSION_EXPIRED') {
       setSession(null); await LIFF_READY;
@@ -972,7 +988,7 @@ async function main() {
       if (liff.isLoggedIn() && !getSession()) {
         // 一般瀏覽器裡 LINE 的身分證明（ID token）一小時就過期：過期就重新登入，不要拿過期的去後端
         if (!liff.isInClient()) { const t = liff.getDecodedIDToken && liff.getDecodedIDToken(); if (!t || t.exp * 1000 < Date.now() + 60000) { liff.logout(); doLogin(); return; } }
-        try { setSession(await api('session')); } catch (e) {}
+        // 不另外等「拿通行證」：接下來第一個請求帶 LINE 身分，後端會順便發通行證
         if (LOGGING_IN) return;
       }
       if (getSession()) { try { sessionStorage.removeItem('pw.logintry'); sessionStorage.removeItem('pw.liffhop'); } catch (e) {} }
@@ -2245,6 +2261,8 @@ const blankDraft = () => ({ title: '', tag: '同心代禱', verse: verseText(VER
 let draft = blankDraft();
 let editDraft = null;
 
+/** 首頁資料裡已經有我參與／建立的每一面代禱牆：先存起來，點進去就直接顯示，不用再轉圈等後端 */
+function seedWalls() { (JOINED || []).concat(WALLS || []).forEach(w => { if (w && w.id && w.list) cacheSet('wall.' + w.id, w); }); }
 async function platformFlow() {
   resetTheme();
   try { const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (saved && saved.groups) draft = { ...blankDraft(), ...saved }; } catch (e) {}
@@ -2256,7 +2274,7 @@ async function platformFlow() {
   const cached = cacheGet('platform'), cachedCard = cacheGet('card'), cx = cacheGet('cardx');
   const boot = api('boot').then(r => [r.me, { walls: r.created }, r]); // 首頁資料一次拿齊（r.walls 是我參與的代禱牆）
   const manageId = PARAMS.get('manage');
-  const apply = ([me, r, c]) => { ME = me; WALLS = r.walls; CARD = c.card; ON_WALL = c.onWall || {}; JOINED = c.walls || []; cacheSet('platform', { me: ME, walls: WALLS }); cacheSet('card', CARD); cacheSet('cardx', { onWall: ON_WALL, walls: JOINED }); };
+  const apply = ([me, r, c]) => { ME = me; WALLS = r.walls; CARD = c.card; ON_WALL = c.onWall || {}; JOINED = c.walls || []; cacheSet('platform', { me: ME, walls: WALLS }); cacheSet('card', CARD); cacheSet('cardx', { onWall: ON_WALL, walls: JOINED }); seedWalls(); };
   const first = () => {
     if (manageId && WALLS.some(w => w.id === manageId)) { TAB = 'walls'; go({ view: 'detail', id: manageId }); }
     else { render(); if (!PARAMS.has('notour')) maybeStartTour(); }
