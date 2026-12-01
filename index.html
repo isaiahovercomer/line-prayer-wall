@@ -570,7 +570,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.13.1';
+const APP_VERSION = '1.13.2';
 const APP_DATE = '2026/12/01';
 document.documentElement.style.setProperty('--app-ver', JSON.stringify(`我的代禱卡．小區代禱牆 v${APP_VERSION}（${APP_DATE}）`));
 
@@ -597,15 +597,66 @@ const PARAMS = new URLSearchParams(location.search);
 const DEMO = LIFF_ID.startsWith('請填') || PARAMS.has('demo');
 
 /* 從舊站「金香壇代禱卡」搬家：舊網址轉過來時帶 #n=名單&s=同步碼。
-   先存到這支手機（登入 LINE 會重新導向，網址上的 # 會不見），再把網址清乾淨。 */
+   先存到目前分頁的暫存（登入 LINE 會重新導向，網址上的 # 會不見），避免在共用裝置混入其他帳號，再把網址清乾淨。 */
 const MOVE_KEY = 'pw.move';
+const GUEST_SID_KEY = 'pw.guest.sid';
+const GUEST_CLAIM_KEY = 'pw.guest.claim';
+const TAB_SCOPE_KEY = 'pw.tab.scope';
+const LAST_SCOPE_KEY = 'pw.last.scope';
+function storageKeys(st) {
+  try {
+    if (typeof st.length === 'number' && typeof st.key === 'function') {
+      const out = [];
+      for (let i = 0; i < st.length; i++) { const k = st.key(i); if (k != null) out.push(k); }
+      return out;
+    }
+    return Object.keys(st);
+  } catch (e) { return []; }
+}
+function accountScope(uid) {
+  const s = String(uid || '').trim();
+  if (!s) return '';
+  let h1 = 2166136261, h2 = (2166136261 ^ 0x9e3779b9) >>> 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = Math.imul(h2 ^ (c + i), 2246822519) >>> 0;
+  }
+  return 'u_' + h1.toString(36) + '_' + h2.toString(36) + '_' + s.length.toString(36);
+}
+const randId = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); const C = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; return [...a].map(x => C[x % C.length]).join(''); };
+function getGuestSid(create) {
+  try {
+    let sid = sessionStorage.getItem(GUEST_SID_KEY) || '';
+    if (!sid && create) { sid = 'g_' + randId(16); sessionStorage.setItem(GUEST_SID_KEY, sid); }
+    return sid;
+  } catch (e) { return ''; }
+}
+function clearLegacyUnscopedData() {
+  try {
+    storageKeys(localStorage)
+      .filter(k => k.startsWith('pw.c.')
+        || k === 'pw.guest.card'
+        || k === 'pw.move'
+        || k === 'pw.moved'
+        || k === 'pw.draft'
+        || /^pw\.marks\.\d{4}-\d{1,2}-\d{1,2}$/.test(k))
+      .forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+}
+clearLegacyUnscopedData();
 /* 偵測這個瀏覽器有沒有用過舊的金香壇代禱卡：舊站的資料只有舊網址自己讀得到（瀏覽器規定不能跨網站讀），
    所以第一次打開時先跳到舊站的 bridge.html 讀一下，馬上帶著名單（#n=、#s=）跳回來；每個瀏覽器只做一次。 */
 const OLDCHK_KEY = 'pw.oldchk';
 const OLD_BRIDGE = 'https://shc5556-hsinhua.github.io/praycards/bridge.html';
+function movedKey(uid) { const scope = accountScope(uid); return scope ? `pw.moved.${scope}` : ''; }
 /** 使用者自己按「從這支手機找舊代禱卡」：不管之前查過沒，再去舊站讀一次 */
 function forceProbeOld() {
-  try { localStorage.removeItem(OLDCHK_KEY); localStorage.removeItem('pw.moved'); } catch (e) {}
+  try {
+    localStorage.removeItem(OLDCHK_KEY);
+    const mk = movedKey(ME && ME.userId);
+    if (mk) localStorage.removeItem(mk);
+  } catch (e) {}
   const back = new URL(location.origin + location.pathname + location.search);
   back.searchParams.set('oldask', '1'); back.searchParams.set('tab', 'card');
   location.href = OLD_BRIDGE + '?back=' + encodeURIComponent(back.toString());
@@ -624,7 +675,7 @@ async function probeOldSite() {
   } catch (e) { return false; }
 }
 function moveKey(n, sc) { let h = 2166136261; const t = String(n || '') + '|' + String(sc || ''); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + t.length.toString(36); }
-function moveDone() { try { return JSON.parse(localStorage.getItem('pw.moved') || '[]') || []; } catch (e) { return []; } }
+function moveDone(uid) { const k = movedKey(uid); if (!k) return []; try { return JSON.parse(localStorage.getItem(k) || '[]') || []; } catch (e) { return []; } }
 (function captureMove() {
   const h = new URLSearchParams(location.hash.replace(/^#/, ''));
   if (h.has('old')) {   // 從舊站的 bridge.html 回來：不管有沒有名單，都記下「這個瀏覽器查過了」
@@ -634,15 +685,14 @@ function moveDone() { try { return JSON.parse(localStorage.getItem('pw.moved') |
   const n = h.get('n') || (PARAMS.get('sync') || PARAMS.has('mv') ? String(PARAMS.get('import') || '').replace(/^GIA1\./, '') : ''), sc = (h.get('s') || PARAMS.get('sync') || '').toUpperCase().replace(/[^A-Z2-9]/g, '');
   if (!n && sc.length !== 20) return;
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-  if (moveDone().includes(moveKey(n, sc))) return;   // 這份已經同步到 LINE 帳號過了，舊網址再帶來就不必再問
   try {
-    const old = JSON.parse(localStorage.getItem(MOVE_KEY) || 'null') || {};
-    localStorage.setItem(MOVE_KEY, JSON.stringify({ n: n || old.n || '', s: sc.length === 20 ? sc : (old.s || ''), at: Date.now() }));
+    const old = JSON.parse(sessionStorage.getItem(MOVE_KEY) || 'null') || {};
+    sessionStorage.setItem(MOVE_KEY, JSON.stringify({ n: n || old.n || '', s: sc.length === 20 ? sc : (old.s || ''), at: Date.now() }));
   } catch (e) {}
 })();
-// 還沒同步完成前一直保留（每次從舊網址進來都會再出現「同步代禱名單」），同步到 LINE 帳號後才清掉
-const getMove = () => { try { const m = JSON.parse(localStorage.getItem(MOVE_KEY) || 'null'); return m && (m.n || m.s) ? m : null; } catch (e) { return null; } };
-const clearMove = () => { try { const m = getMove(); if (m) localStorage.setItem('pw.moved', JSON.stringify(moveDone().concat(moveKey(m.n, m.s)).slice(-20))); localStorage.removeItem(MOVE_KEY); } catch (e) {} };
+// 還沒同步完成前保留在目前分頁暫存（避免在共用瀏覽器混給其他帳號），同步到 LINE 帳號後才清掉並依帳號記下已完成
+const getMove = () => { try { const m = JSON.parse(sessionStorage.getItem(MOVE_KEY) || 'null'); return m && (m.n || m.s) ? m : null; } catch (e) { return null; } };
+const clearMove = uid => { try { const m = getMove(), k = movedKey(uid); if (m && k) localStorage.setItem(k, JSON.stringify(moveDone(uid).concat(moveKey(m.n, m.s)).slice(-20))); sessionStorage.removeItem(MOVE_KEY); } catch (e) {} };
 
 const $app = document.getElementById('app');
 const $ = id => document.getElementById(id);
@@ -856,7 +906,7 @@ async function demoApi(action, d) {
   const find = id => { const w = demo.walls.find(x => x.id === id); if (!w) throw new Error('找不到這面代禱牆'); return w; };
   switch (action) {
     case 'me': return { ok: true, ...demo.me };
-    case 'boot': return { ok: true, me: { ...demo.me }, created: demo.walls.map(demoView).reverse(), card: JSON.parse(JSON.stringify(demo.card)), onWall: demo.onWall, walls: demo.walls.map(demoView) };
+    case 'boot': return { ok: true, me: { ...demo.me }, created: demo.walls.map(demoView).reverse(), card: JSON.parse(JSON.stringify(demo.card)), cardVersion: JSON.stringify(demo.card), onWall: demo.onWall, walls: demo.walls.map(demoView) };
     case 'session': return { ok: true, token: 'demo', expires: Date.now() + 864e5 };
     case 'listWalls': return { ok: true, walls: demo.walls.map(demoView).reverse() };
     case 'wall': {
@@ -913,8 +963,12 @@ async function demoApi(action, d) {
       const w = find(d.wallId), [g, n] = d.entryId.split('#');
       w.names[g] = (w.names[g] || []).filter(x => x !== n); return { ok: true, wall: demoView(w) };
     }
-    case 'getCard': return { ok: true, card: JSON.parse(JSON.stringify(demo.card)), onWall: demo.onWall, walls: demo.walls.map(demoView) };
-    case 'saveCard': demo.card = JSON.parse(JSON.stringify(d.card)); return { ok: true, card: d.card, cardVersion: JSON.stringify(d.card) };
+    case 'getCard': return { ok: true, card: JSON.parse(JSON.stringify(demo.card)), cardVersion: JSON.stringify(demo.card), onWall: demo.onWall, walls: demo.walls.map(demoView) };
+    case 'saveCard': {
+      if (typeof d.cardVersion !== 'string' || d.cardVersion !== JSON.stringify(demo.card)) throw new Error('代禱卡已在其他地方變更，請重新載入後再合併你的修改');
+      demo.card = JSON.parse(JSON.stringify(d.card));
+      return { ok: true, card: d.card, cardVersion: JSON.stringify(d.card) };
+    }
     case 'myData': return { ok: true, displayName: demo.me.displayName, entries: [{ wall: '小區福音代禱牆', group: '霧峰姊妹排', name: '康英滿', time: '2026/11/20' }], walls: ['小區福音代禱牆'] };
     case 'deleteMyData': return { ok: true, entries: 1 };
     case 'claimOld': return /^[A-Z2-9]{20}$/.test(d.code) ? { ok: true, found: true, nameCount: 3, data: { days: ['家人', '親戚', '好友', '同事(學)', '鄰居', '聖徒', '馬路'].map((cat, i) => ({ cat, names: i === 0 ? ['舊站爸爸', '舊站媽媽', ''] : i === 6 ? ['早餐店老闆'] : [] })) } } : { ok: true, found: false };
@@ -927,8 +981,7 @@ async function demoApi(action, d) {
 const SESSION_KEY = 'pw.session';
 const getSession = () => { try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return s && s.expires > Date.now() + 60000 ? s : null; } catch (e) { return null; } };
 const setSession = s => { try { if (s) { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: s.token, expires: s.expires })); localStorage.setItem('pw.ever', '1'); } else localStorage.removeItem(SESSION_KEY); } catch (e) {} };
-// 清除舊版未按帳號隔離的私人快取；重新授權前不顯示牆或代禱卡。
-try { Object.keys(localStorage).filter(k => k.startsWith('pw.c.')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+// 舊版未按帳號隔離的快取與本機資料已在啟動時由 clearLegacyUnscopedData() 清除；重新授權前不顯示牆或代禱卡。
 const CACHE_OK = false;
 const cacheGet = k => { if (!CACHE_OK) return null; try { return JSON.parse(localStorage.getItem('pw.c.' + k) || 'null'); } catch (e) { return null; } };
 const cacheSet = (k, v) => { if (!CACHE_OK) return; try { localStorage.setItem('pw.c.' + k, JSON.stringify(v)); } catch (e) {} };
@@ -1007,14 +1060,85 @@ async function main() {
 }
 
 /* ================= 未登入：這支手機模式 =================
-   在一般瀏覽器（例如從舊的金香壇代禱卡網址轉過來）打開時，代禱卡先存在這支手機，不必登入；
-   要存到雲端、使用代禱牆或建立代禱牆時才登入 LINE。登入後會問要不要把這支手機的名單合併到 LINE 帳號。 */
+   在一般瀏覽器（例如從舊的金香壇代禱卡網址轉過來）打開時，代禱卡先存在目前分頁暫存，不寫入共用本機鍵值、也不混入其他帳號；
+   要存到雲端、使用代禱牆或建立代禱牆時才登入 LINE。從未登入模式主動登入後，會再請使用者確認是否合併到自己的 LINE 帳號。 */
 let GUEST = false, OPENED_IN_LINE = false;
-const GUEST_KEY = 'pw.guest.card';
-const guestCard = () => { try { const c = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null'); return c && c.days && c.days.length === 7 ? c : null; } catch (e) { return null; } };
+const GUEST_CARD_PREFIX = 'pw.guest.';
 const blankCardLocal = () => ({ days: ['家人', '親戚', '好友', '同事(學)', '鄰居', '聖徒', '馬路'].map(cat => ({ cat, names: [] })) });
+function normalizeCardLocal(c) {
+  const out = blankCardLocal();
+  const days = c && Array.isArray(c.days) ? c.days : [];
+  for (let i = 0; i < 7; i++) {
+    const d = days[i] || {};
+    out.days[i].cat = String(d.cat || '').replace(/\s+/g, ' ').trim().slice(0, 8) || out.days[i].cat;
+    const seen = new Set();
+    out.days[i].names = (Array.isArray(d.names) ? d.names : [])
+      .map(n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 20))
+      .filter(n => n && !seen.has(n) && seen.add(n))
+      .slice(0, 60);
+  }
+  return out;
+}
+function guestCardKey(scope) { const s = String(scope || '').trim(); return s ? `${GUEST_CARD_PREFIX}${s}.card` : ''; }
+function guestCard(uid) {
+  try {
+    if (uid) {
+      const k = guestCardKey(accountScope(uid));
+      if (!k) return null;
+      const c = JSON.parse(localStorage.getItem(k) || 'null');
+      return c && Array.isArray(c.days) && c.days.length === 7 ? normalizeCardLocal(c) : null;
+    }
+    const sid = getGuestSid(false);
+    if (!sid) return null;
+    const c = JSON.parse(sessionStorage.getItem(guestCardKey(sid)) || 'null');
+    return c && Array.isArray(c.days) && c.days.length === 7 ? normalizeCardLocal(c) : null;
+  } catch (e) { return null; }
+}
+function saveGuestCard(card, uid) {
+  const clean = normalizeCardLocal(card);
+  try {
+    if (uid) {
+      const k = guestCardKey(accountScope(uid));
+      if (k) localStorage.setItem(k, JSON.stringify(clean));
+      return;
+    }
+    const sid = getGuestSid(true);
+    if (sid) sessionStorage.setItem(guestCardKey(sid), JSON.stringify(clean));
+  } catch (e) {}
+}
+function clearGuestCard(uid) {
+  try {
+    if (uid) {
+      const k = guestCardKey(accountScope(uid));
+      if (k) localStorage.removeItem(k);
+      return;
+    }
+    const sid = getGuestSid(false);
+    if (sid) sessionStorage.removeItem(guestCardKey(sid));
+    sessionStorage.removeItem(GUEST_CLAIM_KEY);
+  } catch (e) {}
+}
+function clearTabGuestAndMove() {
+  try {
+    const sid = getGuestSid(false);
+    if (sid) {
+      sessionStorage.removeItem(guestCardKey(sid));
+      storageKeys(sessionStorage).filter(k => k.startsWith(`pw.marks.${sid}.`)).forEach(k => sessionStorage.removeItem(k));
+    }
+    sessionStorage.removeItem(GUEST_SID_KEY);
+    sessionStorage.removeItem(GUEST_CLAIM_KEY);
+    sessionStorage.removeItem(MOVE_KEY);
+  } catch (e) {}
+}
 async function loginNow(tab) {
   toast('正在前往 LINE 登入…');
+  if (GUEST) {
+    try {
+      const sid = getGuestSid(false), gc = guestCard();
+      if (sid && gc && countList(gc) > 0) sessionStorage.setItem(GUEST_CLAIM_KEY, sid);
+      else sessionStorage.removeItem(GUEST_CLAIM_KEY);
+    } catch (e) {}
+  }
   if (!WEB_LOGIN) await loadLoginConfig();
   try { sessionStorage.removeItem('pw.logintry'); } catch (e) {}   // 使用者自己按的：重新計算
   LOGGING_IN = false;
@@ -1044,7 +1168,7 @@ function liffOpenUrl() {
   const q = new URLSearchParams();
   ['tab', 'wall', 'share', 'manage', 'mydata'].forEach(k => { if (PARAMS.get(k) !== null) q.set(k, PARAMS.get(k)); });
   if (!q.has('wall') && !q.has('share') && !q.has('tab')) q.set('tab', 'card');
-  const m = getMove(), c = guestCard();
+  const m = getMove(), c = GUEST ? guestCard() : null;
   let d = m && m.n ? decodeList('#n=' + m.n) : null;
   if (d) d = mergeCard(blankCardLocal(), d).card;   // 去掉空格子，網址短一點
   if (c && countList(c)) d = d ? mergeCard(d, c).card : c;
@@ -1057,7 +1181,7 @@ let LOGGING_IN = false;
 /** 在 LINE 內建瀏覽器裡登入不穩：改用手機的瀏覽器（Safari／Chrome）打開，名單和同步碼放在網址上一起帶過去 */
 function externalUrl(extra) {
   const u = new URL(cleanHref(extra));
-  const m = getMove(), c = guestCard();
+  const m = getMove(), c = GUEST ? guestCard() : null;
   let d = m && m.n ? mergeCard(blankCardLocal(), decodeList('#n=' + m.n) || blankCardLocal()).card : null;
   if (c && countList(c)) d = d ? mergeCard(d, c).card : c;
   if (d && countList(d)) { u.searchParams.set('import', encodeList(d)); u.searchParams.set('mv', '1'); }
@@ -1092,7 +1216,6 @@ async function loadLoginConfig() {
 }
 // 從手機主畫面的圖示打開（iPhone 的主畫面 App 和 Safari 資料是分開的）
 const STANDALONE = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
-const randId = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); const C = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; return [...a].map(x => C[x % C.length]).join(''); };
 function webLogin(extra) {
   const ho = randId(28), state = 'pw' + ho, nonce = randId(12);
   const back = new URL(cleanHref(extra)); ['openExternalBrowser', 'pwl'].forEach(k => back.searchParams.delete(k));
@@ -1191,8 +1314,16 @@ function guestLocked(what) {
 function bindLogin() { document.querySelectorAll('[data-login]').forEach(b => b.onclick = () => loginNow(TAB)); }
 async function guestFlow() {
   resetTheme();
+  try {
+    if (sessionStorage.getItem(TAB_SCOPE_KEY)) {
+      clearTabGuestAndMove();
+      sessionStorage.removeItem(TAB_SCOPE_KEY);
+    }
+  } catch (e) {}
   ME = { userId: '', displayName: '這支手機', isAdmin: false, guest: true }; WALLS = []; JOINED = []; ON_WALL = {};
+  CARD_VERSION = null; CARD_CONFLICT = null;
   CARD = guestCard() || blankCardLocal();
+  loadMarks();
   TAB = 'card';
   const move = getMove();
   render();
@@ -1759,7 +1890,71 @@ const CARD_CATS = ['家人', '親戚', '好友', '同事(學)', '鄰居', '聖�
 const CARD_VERSE = { text: '至於我，斷不停止為你們禱告，免得我得罪耶和華…', ref: '撒母耳記上十二章23節' };
 const blankCard = () => ({ days: CARD_CATS.map(cat => ({ cat, names: [] })) });
 const cardCats = () => (CARD || cacheGet('card') || blankCard()).days.map(d => d.cat);
-let CARD_VERSION = null, CARD_SAVE = Promise.resolve();
+let CARD_VERSION = null, CARD_SAVE = Promise.resolve(), CARD_CONFLICT = null, CARD_ID = 'main';
+const CARD_DRAFT_PREFIX = 'pw.card.draft.';
+function cardDraftKey(uid, cardId = CARD_ID) {
+  const scope = accountScope(uid);
+  if (!scope) return '';
+  const cid = String(cardId || 'main').replace(/[^a-zA-Z0-9_-]/g, '') || 'main';
+  return `${CARD_DRAFT_PREFIX}${scope}.${cid}`;
+}
+function saveCardDraft(uid, card, meta = {}, cardId = CARD_ID) {
+  const key = cardDraftKey(uid, cardId);
+  if (!key) return false;
+  const payload = {
+    card: normalizeCardLocal(card),
+    cardId: String(cardId || 'main'),
+    baseVersion: typeof meta.baseVersion === 'string' ? meta.baseVersion : null,
+    error: String(meta.error || '').slice(0, 200),
+    at: Date.now(),
+  };
+  try { localStorage.setItem(key, JSON.stringify(payload)); return true; } catch (e) { return false; }
+}
+function loadCardDraft(uid, cardId = CARD_ID) {
+  const key = cardDraftKey(uid, cardId);
+  if (!key) return null;
+  try {
+    const d = JSON.parse(localStorage.getItem(key) || 'null');
+    if (!d || !d.card || !Array.isArray(d.card.days) || d.card.days.length !== 7) return null;
+    return { ...d, card: normalizeCardLocal(d.card) };
+  } catch (e) { return null; }
+}
+function clearCardDraft(uid, cardId = CARD_ID) {
+  const key = cardDraftKey(uid, cardId);
+  if (!key) return;
+  try { localStorage.removeItem(key); } catch (e) {}
+}
+function syncCardDraftAfterLoad() {
+  if (GUEST || !ME || !ME.userId || !CARD) { CARD_CONFLICT = null; return; }
+  const d = loadCardDraft(ME.userId, CARD_ID);
+  if (!d) { CARD_CONFLICT = null; return; }
+  if (JSON.stringify(normalizeCardLocal(d.card)) === JSON.stringify(normalizeCardLocal(CARD))) {
+    clearCardDraft(ME.userId, CARD_ID);
+    CARD_CONFLICT = null;
+    return;
+  }
+  CARD_CONFLICT = d;
+}
+function cardConflictNote() {
+  if (GUEST || !CARD_CONFLICT || !CARD_CONFLICT.card || !CARD) return '';
+  const draftCard = CARD_CONFLICT.card;
+  const diff = mergeCard(CARD, draftCard);
+  const catChanged = draftCard.days.some((d, i) => d.cat !== CARD.days[i].cat);
+  const removed = mergeCard(draftCard, CARD).added;
+  const detail = diff.added
+    ? `未儲存修改中有 ${diff.added} 個尚未存到雲端的名字。`
+    : catChanged
+      ? '未儲存修改中包含類別名稱變更。'
+      : removed
+        ? `未儲存修改與雲端最新版本有 ${removed} 個名字的差異。`
+        : '未儲存修改與雲端最新版本不同。';
+  if (CARD_VERSION === null) {
+    return `<div class="old-help" id="conflict-note"><p><b>有尚未儲存到雲端的修改（已暫存在本機）</b><br>${detail}請先重新載入最新名單，再合併或套用你的修改（重新整理頁面後仍可找回）。</p>
+      <div class="actions"><button class="btn small send" id="draft-reload">重新載入最新名單</button><button class="btn small ghost" id="draft-drop">放棄未儲存修改</button></div></div>`;
+  }
+  return `<div class="old-help" id="conflict-note"><p><b>找到本機尚未儲存的代禱卡修改</b><br>${detail}你可以把未儲存修改合併到最新名單（保留兩邊的名字），或以本機修改覆寫雲端。</p>
+    <div class="actions"><button class="btn small send" id="draft-merge">合併未儲存修改</button><button class="btn small" id="draft-apply">以本機修改覆寫雲端</button><button class="btn small ghost" id="draft-drop">放棄未儲存修改</button></div></div>`;
+}
 let CARD = null, ON_WALL = {}, JOINED = [], CARD_SEL = new Date().getDay(), CARD_MODE = 'view', CARD_DRAFT = null, PASTE_TEXT = '', PASTE_PARSED = null;
 let PENDING_IMPORT = null, PENDING_FROM = '', SYNC_BUSY = false;
 const countList = d => d.days.reduce((s, x) => s + (x.names || []).filter(n => String(n || '').trim()).length, 0);
@@ -1776,9 +1971,26 @@ async function claimSync(code, auto) {
   } catch (e) { toast(e.message); return false; }
   finally { SYNC_BUSY = false; if (ROUTE.view === 'tabs' && TAB === 'card' && CARD) renderCard(); }
 }
-const todayKey = () => { const d = new Date(); return `pw.marks.${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-let MARKS = {}; try { MARKS = JSON.parse(localStorage.getItem(todayKey()) || '{}') || {}; } catch (e) {}
-const saveMarks = () => { try { localStorage.setItem(todayKey(), JSON.stringify(MARKS)); } catch (e) {} };
+const todayDateStr = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function marksKey(uid) {
+  if (uid) { const scope = accountScope(uid); return scope ? `pw.marks.${scope}.${todayDateStr()}` : ''; }
+  const sid = getGuestSid(false);
+  return sid ? `pw.marks.${sid}.${todayDateStr()}` : '';
+}
+let MARKS = {};
+function loadMarks(uid) {
+  MARKS = {};
+  try {
+    if (!GUEST && uid) { const k = marksKey(uid); if (k) MARKS = JSON.parse(localStorage.getItem(k) || '{}') || {}; return; }
+    if (GUEST) { const k = marksKey(''); if (k) MARKS = JSON.parse(sessionStorage.getItem(k) || '{}') || {}; }
+  } catch (e) { MARKS = {}; }
+}
+function saveMarks() {
+  try {
+    if (!GUEST && ME && ME.userId) { const k = marksKey(ME.userId); if (k) localStorage.setItem(k, JSON.stringify(MARKS)); return; }
+    if (GUEST) { const sid = getGuestSid(true); if (sid) sessionStorage.setItem(`pw.marks.${sid}.${todayDateStr()}`, JSON.stringify(MARKS)); }
+  } catch (e) {}
+}
 
 /* 名單代碼：和金香壇代禱卡的「GIA1.」代碼互通 */
 const b64e = str => { const b = new TextEncoder().encode(str); let o = ''; b.forEach(x => o += String.fromCharCode(x)); return btoa(o).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -1825,19 +2037,30 @@ function cardText(i) {
   return `金香壇代禱｜${dayLabel(i)}－${d.cat}\n${d.names.length ? d.names.map((n, k) => `${k + 1}. ${n}`).join('\n') : '（尚無名單）'}\n\n撒上十二23「${CARD_VERSE.text}」\n\n我的代禱卡：https://liff.line.me/${LIFF_ID}?tab=card`;
 }
 async function persistCard(card, msg) {
-  if (GUEST) { CARD = card; try { localStorage.setItem(GUEST_KEY, JSON.stringify(card)); } catch (e) {} if (msg) toast(msg); return true; }
+  if (GUEST) { CARD = normalizeCardLocal(card); saveGuestCard(CARD); if (msg) toast(msg); return true; }
   CARD = card;
-  const snapshot = JSON.parse(JSON.stringify(card));
+  const uid = ME && ME.userId ? ME.userId : '';
+  const cardId = CARD_ID;
+  const snapshot = normalizeCardLocal(card);
   const task = CARD_SAVE.then(async () => {
-    if (CARD_VERSION === null) throw new Error('請重新載入代禱卡後再儲存');
-    const r = await api('saveCard', { card: snapshot, cardVersion: CARD_VERSION });
+    const expectedVersion = CARD_VERSION;
+    if (expectedVersion === null) throw new Error('代禱卡尚未同步最新版本，請重新載入後再合併你的修改');
+    const r = await api('saveCard', { card: snapshot, cardVersion: expectedVersion });
     CARD_VERSION = r.cardVersion;
     if (CARD === card) { CARD = r.card || card; }
+    clearCardDraft(uid, cardId);
+    CARD_CONFLICT = null;
     if (msg) toast(msg);
     return true;
   });
-  CARD_SAVE = task.catch(() => { CARD_VERSION = null; });
-  try { return await task; } catch (e) { toast('儲存失敗：' + e.message); return false; }
+  CARD_SAVE = task.catch(err => {
+    const baseVersion = CARD_VERSION;
+    CARD_VERSION = null;
+    const savedLocal = saveCardDraft(uid, snapshot, { baseVersion, error: err && err.message ? err.message : '' }, cardId);
+    CARD_CONFLICT = savedLocal ? loadCardDraft(uid, cardId) : { card: snapshot, cardId, baseVersion, error: err && err.message ? err.message : '', at: Date.now() };
+  });
+  try { return await task; }
+  catch (e) { toast('儲存失敗：' + e.message + '（未儲存修改已暫存在本機，重新載入後可找回）'); return false; }
 }
 
 function renderCard() {
@@ -1887,7 +2110,7 @@ function renderCard() {
       </div>
       </div>`;
   }
-  $('panel').innerHTML = `${cardHeroHtml()}${migrateNote()}${pend}${GUEST && !PENDING_IMPORT && !MIGRATING ? guestNote() : ''}${oldHelpNote()}${dayNav}
+  $('panel').innerHTML = `${cardHeroHtml()}${cardConflictNote()}${migrateNote()}${pend}${GUEST && !PENDING_IMPORT && !MIGRATING ? guestNote() : ''}${oldHelpNote()}${dayNav}
     <div id="card-shot">
     <section class="pcard">
       <div class="head"><h2><span class="wd">${dayLabel(sel)}</span><span class="dash">－</span>${esc(d.cat)}</h2>${sel === today ? '<span class="tag">今天</span>' : ''}</div>
@@ -1906,8 +2129,23 @@ function bindCard() {
     CARD_SEL = +b.dataset.day; CARD_MODE = 'view'; PASTE_PARSED = null; renderCard();
   });
   if ($('imp-ok')) {
-    $('imp-ok').onclick = async () => { const r = mergeCard(CARD, PENDING_IMPORT); PENDING_IMPORT = null; PENDING_FROM = ''; clearMove(); if (!GUEST) try { localStorage.removeItem(GUEST_KEY); } catch (e) {} renderCard(); await persistCard(r.card, r.added ? `已匯入 ${r.added} 個名字` : '這些名字都已經在名單裡了'); renderCard(); };
-    $('imp-no').onclick = () => { PENDING_IMPORT = null; PENDING_FROM = ''; clearMove(); if (!GUEST) try { localStorage.removeItem(GUEST_KEY); } catch (e) {} renderCard(); };
+    $('imp-ok').onclick = async () => {
+      const r = mergeCard(CARD, PENDING_IMPORT);
+      const saved = await persistCard(r.card, r.added ? `已匯入 ${r.added} 個名字` : '這些名字都已經在名單裡了');
+      if (!saved) { renderCard(); return; }
+      const from = PENDING_FROM;
+      PENDING_IMPORT = null; PENDING_FROM = '';
+      if (from === 'old') clearMove(ME && ME.userId);
+      if (from === 'guest' && !GUEST) clearGuestCard();
+      renderCard();
+    };
+    $('imp-no').onclick = () => {
+      const from = PENDING_FROM;
+      PENDING_IMPORT = null; PENDING_FROM = '';
+      if (from === 'old') clearMove(ME && ME.userId);
+      if (from === 'guest' && !GUEST) clearGuestCard();
+      renderCard();
+    };
   }
   bindLetters(document);
   document.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => {
@@ -1960,6 +2198,51 @@ function bindCard() {
     shot: () => cardPoster(sel) });
   bindLogin();
   on('mig-ok', () => { MIGRATING = null; renderCard(); });
+  on('draft-reload', async () => {
+    const b = $('draft-reload'); if (b) { b.disabled = true; b.textContent = '載入中…'; }
+    try {
+      const r = await api('getCard');
+      CARD = r.card;
+      CARD_VERSION = r.cardVersion || (DEMO ? JSON.stringify(r.card) : null);
+      ON_WALL = r.onWall || {};
+      JOINED = r.walls || [];
+      CARD_SAVE = Promise.resolve();
+      syncCardDraftAfterLoad();
+      renderCard();
+      toast(CARD_CONFLICT ? '已載入最新名單，請選擇要合併或套用未儲存修改' : '雲端已是最新內容');
+    } catch (e) {
+      toast('重新載入失敗：' + e.message);
+      if (b) { b.disabled = false; b.textContent = '重新載入最新名單'; }
+    }
+  });
+  on('draft-merge', async () => {
+    if (!CARD_CONFLICT || !CARD_CONFLICT.card) return;
+    const merged = mergeCard(CARD, CARD_CONFLICT.card);
+    await persistCard(merged.card, merged.added ? `已合併並儲存 ${merged.added} 個未儲存名字` : '已合併並儲存未儲存修改');
+    renderCard();
+  });
+  on('draft-apply', async () => {
+    if (!CARD_CONFLICT || !CARD_CONFLICT.card) return;
+    const next = JSON.parse(JSON.stringify(CARD_CONFLICT.card));
+    await persistCard(next, '已將本機修改儲存到雲端');
+    renderCard();
+  });
+  on('draft-drop', async () => {
+    clearCardDraft(ME && ME.userId, CARD_ID);
+    CARD_CONFLICT = null;
+    if (CARD_VERSION === null) {
+      try {
+        const r = await api('getCard');
+        CARD = r.card;
+        CARD_VERSION = r.cardVersion || (DEMO ? JSON.stringify(r.card) : null);
+        ON_WALL = r.onWall || {};
+        JOINED = r.walls || [];
+        CARD_SAVE = Promise.resolve();
+      } catch (e) { toast('重新載入失敗：' + e.message); }
+    }
+    toast('已放棄未儲存修改');
+    renderCard();
+  });
   on('old-find', () => { toast('正在找舊代禱卡…'); forceProbeOld(); });
   on('old-code', () => { const b = $('card-code'); if (b) { b.click(); setTimeout(() => { const i = $('sync-in'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 300); } });
   on('card-towall', () => { if (GUEST) return guestLocked('放上代禱牆'); TOWALL = { picked: new Set(), wallId: '', group: '' }; go({ view: 'towall' }); });
@@ -2268,16 +2551,59 @@ function renderWallsTab() {
 
 /* ================= 建立平台 ================= */
 let ME = null, WALLS = [], TAB = ['card', 'walls', 'new'].includes(PARAMS.get('tab')) ? PARAMS.get('tab') : 'card', ROUTE = { view: 'tabs' };
-const DRAFT_KEY = 'pw.draft';
 const blankDraft = () => ({ title: '', tag: '同心代禱', verse: verseText(VERSES[0]), desc: DEFAULT_DESC, groups: [{ name: '', from: '' }], allowAdd: true, theme: 'pom' });
 let draft = blankDraft();
 let editDraft = null;
+function wallDraftKey(uid) { const scope = accountScope(uid); return scope ? `pw.draft.${scope}` : ''; }
+function loadWallDraft(uid) {
+  draft = blankDraft();
+  const k = wallDraftKey(uid);
+  if (!k) return;
+  try { const saved = JSON.parse(localStorage.getItem(k) || 'null'); if (saved && saved.groups) draft = { ...blankDraft(), ...saved }; } catch (e) {}
+}
+function clearWallDraft(uid) { const k = wallDraftKey(uid); if (!k) return; try { localStorage.removeItem(k); } catch (e) {} }
+function applyAccountContext(uid) {
+  const scope = accountScope(uid);
+  if (!scope) return;
+  let prevTabScope = '';
+  try { prevTabScope = sessionStorage.getItem(TAB_SCOPE_KEY) || ''; } catch (e) {}
+  const switched = !!(prevTabScope && prevTabScope !== scope);
+  if (switched) {
+    clearTabGuestAndMove();
+    PENDING_IMPORT = null;
+    PENDING_FROM = '';
+    MIGRATING = null;
+    CARD_CONFLICT = null;
+    WALL = null;
+  }
+  try {
+    sessionStorage.setItem(TAB_SCOPE_KEY, scope);
+    localStorage.setItem(LAST_SCOPE_KEY, scope);
+  } catch (e) {}
+  loadMarks(uid);
+  loadWallDraft(uid);
+  syncCardDraftAfterLoad();
+  let claimSid = '';
+  try { claimSid = sessionStorage.getItem(GUEST_CLAIM_KEY) || ''; } catch (e) {}
+  const sid = getGuestSid(false);
+  if (!switched && !PENDING_IMPORT && claimSid && sid && claimSid === sid) {
+    const gc = guestCard();
+    if (gc && countList(gc) > 0) {
+      PENDING_IMPORT = gc;
+      PENDING_FROM = 'guest';
+      TAB = 'card';
+    } else {
+      clearGuestCard();
+    }
+  } else if (!claimSid || !sid || claimSid !== sid) {
+    clearGuestCard();
+  }
+}
 
 /** 首頁資料裡已經有我參與／建立的每一面代禱牆：先存起來，點進去就直接顯示，不用再轉圈等後端 */
 function seedWalls() { (JOINED || []).concat(WALLS || []).forEach(w => { if (w && w.id && w.list) cacheSet('wall.' + w.id, w); }); }
 async function platformFlow() {
   resetTheme();
-  try { const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (saved && saved.groups) draft = { ...blankDraft(), ...saved }; } catch (e) {}
   const imp = PARAMS.get('import') || (/[#&]n=/.test(location.hash) ? location.hash : '');
   if (imp && !PARAMS.has('mv')) { PENDING_IMPORT = decodeList(imp); if (PENDING_IMPORT) TAB = 'card'; }   // mv=1：搬家帶來的，交給自動同步
   if (needMigrate()) { TAB = 'card'; MIGRATING = { state: 'busy' }; }
@@ -2286,7 +2612,7 @@ async function platformFlow() {
   const cached = cacheGet('platform'), cachedCard = cacheGet('card'), cx = cacheGet('cardx');
   const boot = api('boot').then(r => [r.me, { walls: r.created }, r]); // 首頁資料一次拿齊（r.walls 是我參與的代禱牆）
   const manageId = PARAMS.get('manage');
-  const apply = ([me, r, c]) => { ME = me; WALLS = r.walls; CARD = c.card; CARD_VERSION = c.cardVersion || (DEMO ? JSON.stringify(c.card) : null); ON_WALL = c.onWall || {}; JOINED = c.walls || []; cacheSet('platform', { me: ME, walls: WALLS }); cacheSet('card', CARD); cacheSet('cardx', { onWall: ON_WALL, walls: JOINED }); seedWalls(); };
+  const apply = ([me, r, c]) => { ME = me; WALLS = r.walls; CARD = c.card; CARD_VERSION = c.cardVersion || (DEMO ? JSON.stringify(c.card) : null); ON_WALL = c.onWall || {}; JOINED = c.walls || []; applyAccountContext(ME && ME.userId); cacheSet('platform', { me: ME, walls: WALLS }); cacheSet('card', CARD); cacheSet('cardx', { onWall: ON_WALL, walls: JOINED }); seedWalls(); };
   const first = () => {
     if (manageId && WALLS.some(w => w.id === manageId)) { TAB = 'walls'; go({ view: 'detail', id: manageId }); }
     else { render(); if (!PARAMS.has('notour')) maybeStartTour(); }
@@ -2303,27 +2629,34 @@ async function platformFlow() {
   autoMigrate();
 }
 
-/* ---------- 自動同步：舊站帶來的名單＋舊同步碼的雲端名單＋登入前存在這支手機的名單，一次合併到代禱卡，不用再按「合併」 ---------- */
+/* ---------- 自動同步：舊站帶來的名單＋舊同步碼的雲端名單，合併到目前帳號（未登入模式的本機名單不自動混入，須經本人確認） ---------- */
 let MIGRATING = null;
-const needMigrate = () => !!getMove() || (!GUEST && !!guestCard() && countList(guestCard()) > 0);
+const needMigrate = () => !!getMove();
 async function autoMigrate() {
   if (!needMigrate()) { if (MIGRATING && MIGRATING.state === 'busy') { MIGRATING = null; softRefresh(); } return; }
+  const move = getMove();
+  if (!GUEST && ME && ME.userId && move && moveDone(ME.userId).includes(moveKey(move.n, move.s))) {
+    clearMove();
+    if (MIGRATING && MIGRATING.state === 'busy') { MIGRATING = null; softRefresh(); }
+    return;
+  }
   MIGRATING = { state: 'busy' }; TAB = 'card'; if (ROUTE.view === 'tabs') render();
-  const move = getMove(), gc = GUEST ? null : guestCard();
   let inc = blankCardLocal(), cloud = false;
   if (move && move.n) { const d = decodeList('#n=' + move.n); if (d) inc = mergeCard(inc, d).card; }
-  if (gc) inc = mergeCard(inc, gc).card;
   if (move && move.s) { try { const r = await api('claimOld', { code: move.s }); if (r.found) { inc = mergeCard(inc, r.data).card; cloud = true; } } catch (e) { MIGRATING = null; if (ROUTE.view === 'tabs') render(); toast('舊同步碼查詢失敗，搬家資料已保留，請稍後重試'); return; } }
   const m = mergeCard(CARD, inc);
   const saved = await persistCard(m.card);
   if (!saved) { MIGRATING = null; if (ROUTE.view === 'tabs') render(); toast('名單還沒存到雲端，請稍後再打開一次，會再自動同步'); return; }   // 沒存成功就不要清掉搬家資料，下次再試
-  if (!GUEST) { clearMove(); try { localStorage.removeItem(GUEST_KEY); } catch (e) {} }
+  if (!GUEST) {
+    clearMove(ME && ME.userId);
+    if (PENDING_FROM === 'guest' && PENDING_IMPORT && mergeCard(CARD, PENDING_IMPORT).added === 0) { PENDING_IMPORT = null; PENDING_FROM = ''; clearGuestCard(); }
+  }
   MIGRATING = { state: 'done', added: m.added, total: countList(inc), cloud };
   if (ROUTE.view === 'tabs') { TAB = 'card'; render(); }
 }
 /** 代禱卡還是空的：提供「從這支手機找舊代禱卡」和「用同步碼接回」 */
 function oldHelpNote() {
-  if (GUEST || MIGRATING || PENDING_IMPORT || !CARD || countList(CARD) > 0) return '';   // 還沒登入時先請他登入，不要讓他以為名單不見
+  if (GUEST || MIGRATING || PENDING_IMPORT || CARD_CONFLICT || !CARD || countList(CARD) > 0) return '';   // 還沒登入時先請他登入，不要讓他以為名單不見
   let chk = ''; try { chk = localStorage.getItem(OLDCHK_KEY) || ''; } catch (e) {}
   const asked = PARAMS.has('oldask');
   const none = asked && chk === 'none';
@@ -2347,7 +2680,7 @@ function softRefresh() {
   if (TAB === 'card' && CARD_MODE === 'view') renderCard();
 }
 
-const saveDraft = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (e) {} };
+const saveDraft = () => { if (GUEST || !ME || !ME.userId) return; const k = wallDraftKey(ME.userId); if (!k) return; try { localStorage.setItem(k, JSON.stringify(draft)); } catch (e) {} };
 function go(route) { ROUTE = route; render(); }
 
 function render() {
@@ -2499,7 +2832,7 @@ async function createAndSend() {
     const { wall } = await api('createWall', { wall: toPayload(draft) });
     WALLS.unshift({ ...wall, mine: true }); cacheSet('platform', { me: ME, walls: WALLS });
     if (!JOINED.some(x => x.id === wall.id)) JOINED.unshift({ ...wall, mine: true });
-    draft = blankDraft(); try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    draft = blankDraft(); clearWallDraft(ME && ME.userId);
     TAB = 'walls'; go({ view: 'detail', id: wall.id });
     await share(wall);
   } catch (e) { toast(e.message); btn.disabled = false; btn.innerHTML = `${ICON_SEND}建立並傳到 LINE 群組`; }
@@ -2592,10 +2925,32 @@ function renderEdit(id) {
 }
 
 /* ================= 我的個人資料 ================= */
+function clearAccountLocalData(uidOrScope) {
+  const scope = String(uidOrScope || '').startsWith('u_') ? String(uidOrScope) : accountScope(uidOrScope);
+  if (scope) {
+    try {
+      storageKeys(localStorage)
+        .filter(k => k.startsWith(`${CARD_DRAFT_PREFIX}${scope}.`)
+          || k.startsWith(`pw.marks.${scope}.`)
+          || k === `pw.draft.${scope}`
+          || k === `pw.moved.${scope}`
+          || k.startsWith(`${GUEST_CARD_PREFIX}${scope}.`))
+        .forEach(k => localStorage.removeItem(k));
+      if (localStorage.getItem(LAST_SCOPE_KEY) === scope) {
+        localStorage.removeItem(LAST_SCOPE_KEY);
+        localStorage.removeItem('pw.ever');
+      }
+    } catch (e) {}
+  }
+  clearTabGuestAndMove();
+  clearLegacyUnscopedData();
+  try { sessionStorage.removeItem(TAB_SCOPE_KEY); } catch (e) {}
+}
 async function myDataFlow() {
   resetTheme();
   view(loading());
-  const d = await api('myData');
+  const [d, meInfo] = await Promise.all([api('myData'), ME && ME.userId ? Promise.resolve(ME) : api('me').catch(() => null)]);
+  if (meInfo && meInfo.userId) ME = meInfo;
   const back = `<button class="btn ghost" style="margin-top:12px" onclick="location.href=location.pathname${DEMO ? "+'?demo'" : ''}">回到平台</button>`;
   view(`<section class="solo"><div class="msg-card" style="text-align:left">
       <h1>我的個人資料</h1>
@@ -2609,7 +2964,15 @@ async function myDataFlow() {
     </div>${back}</section>`);
   $('del-me').onclick = () => armThen($('del-me'), '確定刪除代禱卡、填過的名字、參與及登入紀錄？再按一次', async () => {
     $('del-me').disabled = true;
-    try { const r = await api('deleteMyData'); setSession(null); try { Object.keys(localStorage).filter(k => k.startsWith('pw.c.') || ['pw.guest.card', 'pw.move', 'pw.moved', 'pw.draft'].includes(k) || k.startsWith('pw.marks.')).forEach(k => localStorage.removeItem(k)); } catch (e) {} CARD = null; WALL = null; view(`<section class="solo"><div class="msg-card"><div style="font-size:34px">✓</div><h1>已刪除</h1><p>已刪除你的整份代禱卡、填過的 ${r.entries} 個名字、參與紀錄與登入紀錄。</p></div>${back}</section>`); }
+    try {
+      const r = await api('deleteMyData');
+      let scope = (ME && ME.userId) ? accountScope(ME.userId) : '';
+      if (!scope) { try { scope = sessionStorage.getItem(TAB_SCOPE_KEY) || localStorage.getItem(LAST_SCOPE_KEY) || ''; } catch (e) {} }
+      setSession(null);
+      clearAccountLocalData(scope);
+      ME = null; CARD = null; CARD_VERSION = null; CARD_CONFLICT = null; WALL = null; WALLS = []; JOINED = []; ON_WALL = {}; MARKS = {}; draft = blankDraft(); PENDING_IMPORT = null; PENDING_FROM = ''; MIGRATING = null;
+      view(`<section class="solo"><div class="msg-card"><div style="font-size:34px">✓</div><h1>已刪除</h1><p>已刪除你的整份代禱卡、填過的 ${r.entries} 個名字、參與紀錄與登入紀錄。</p></div>${back}</section>`);
+    }
     catch (e) { toast(e.message); $('del-me').disabled = false; }
   });
 }
