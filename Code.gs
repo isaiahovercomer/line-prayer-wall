@@ -71,7 +71,7 @@ function doPost(e) {
       case 'setMemberRole': own(); out = { ok: true, wall: setMemberRole(user, req.wallId, req.key, req.role) }; break;
       case 'addNames':    out = { ok: true, ...addNames(user, req.wallId, req.group, req.names, req.cardDay) }; break;
       case 'getCard':     out = { ok: true, ...getCard(user) }; break;
-      case 'saveCard':    out = { ok: true, ...saveCard(user, req.card) }; break;
+      case 'saveCard':    out = { ok: true, ...saveCard(user, req.card, req.cardVersion) }; break;
       case 'removeName':  out = { ok: true, wall: removeName(user, req.wallId, req.entryId) }; break;
       case 'createWall':  out = { ok: true, wall: createWall(user, req.wall || {}) }; break;
       case 'listWalls':   out = { ok: true, walls: listWalls(user) }; break;
@@ -127,7 +127,7 @@ function createSession(user) {
     const sh = sessionSheet();
     const data = sh.getDataRange().getValues();
     for (let i = data.length - 1; i >= 1; i--) if (data[i][3] instanceof Date && data[i][3] < now) sh.deleteRow(i + 1); // 順手清掉過期的
-    sh.appendRow([token, user.userId, user.displayName, exp, now]);
+    sh.appendRow([token, user.userId, sheetText(user.displayName), exp, now]);
   });
   cacheSession(token, { userId: user.userId, displayName: user.displayName, exp: exp.getTime() });
   return { token, expires: exp.getTime() };
@@ -194,6 +194,7 @@ function fmt(d, pattern) { return d instanceof Date ? Utilities.formatDate(d, tz
 function parseJson(s, fallback) { try { return JSON.parse(s); } catch (e) { return fallback; } }
 function clip(v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n); }
 function clipText(v, n) { return String(v == null ? '' : v).replace(/\r/g, '').trim().slice(0, n); }
+function sheetText(v) { const s = String(v == null ? '' : v); return /^[=+\-@]/.test(s) ? "'" + s : s; }
 function newId(prefix) { return prefix + Utilities.getUuid().replace(/-/g, '').slice(0, 10); }
 function withLock(fn) {
   const lock = LockService.getScriptLock();
@@ -289,8 +290,8 @@ function wallView(id, user) { return buildView(findWall(id).row, user); }
 function createWall(user, input) {
   const w = cleanWallInput(input);
   const id = newId('W');
-  withLock(() => sheet(SH.WALLS).appendRow([id, w.title, w.tag, w.verse, w.desc, JSON.stringify(w.groups.map(g => g.name)), w.allowAdd, w.theme, true,
-    `${user.displayName} (${user.userId})`, new Date()]));
+  withLock(() => sheet(SH.WALLS).appendRow([id, sheetText(w.title), sheetText(w.tag), sheetText(w.verse), sheetText(w.desc), JSON.stringify(w.groups.map(g => g.name)), w.allowAdd, w.theme, true,
+    sheetText(`${user.displayName} (${user.userId})`), new Date()]));
   return wallView(id, user);
 }
 
@@ -306,10 +307,10 @@ function updateWall(id, input, user) {
     for (let i = data.length - 1; i >= 1; i--) {
       if (String(data[i][N.WALL]) !== String(id)) continue;
       const g = String(data[i][N.GROUP]);
-      if (renames[g]) nsh.getRange(i + 1, N.GROUP + 1).setValue(renames[g]);
+      if (renames[g]) nsh.getRange(i + 1, N.GROUP + 1).setValue(sheetText(renames[g]));
       else if (names.indexOf(g) < 0) nsh.deleteRow(i + 1);
     }
-    f.sh.getRange(f.index, W.TITLE + 1, 1, 8).setValues([[w.title, w.tag, w.verse, w.desc, JSON.stringify(names), w.allowAdd, w.theme, f.row[W.OPEN] === '' ? true : f.row[W.OPEN]]]);
+    f.sh.getRange(f.index, W.TITLE + 1, 1, 8).setValues([[sheetText(w.title), sheetText(w.tag), sheetText(w.verse), sheetText(w.desc), JSON.stringify(names), w.allowAdd, w.theme, f.row[W.OPEN] === '' ? true : f.row[W.OPEN]]]);
     return wallView(id, user);
   });
 }
@@ -381,7 +382,7 @@ function addNames(user, wallId, group, list, cardDay) {
       const now = new Date(), by = user.displayName || '';
       const sh = sheet(SH.NAMES);
       sh.getRange(sh.getLastRow() + 1, 1, added.length, 7)
-        .setValues(added.map(n => [newId('N'), now, wallId, group, n, by, user.userId]));
+        .setValues(added.map(n => [newId('N'), now, wallId, sheetText(group), sheetText(n), sheetText(by), user.userId]));
     }
     const res = { wall: buildView(f.row, user), group, added, skipped };
     // 同時加入自己的個人代禱卡（選了哪一天就放在那一天）
@@ -393,6 +394,7 @@ function addNames(user, wallId, group, list, cardDay) {
 function removeName(user, wallId, entryId) {
   return withLock(() => {
     const f = findWall(wallId);
+    if (!canManage(user, f.row) && !memberOf(user.userId, wallId).row) throw new Error('請先加入這面代禱牆');
     const nsh = sheet(SH.NAMES), data = nsh.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][N.ID]) !== String(entryId) || String(data[i][N.WALL]) !== String(wallId)) continue;
@@ -466,7 +468,7 @@ function findCardRow(uid) {
 }
 function readCard(uid) { const f = findCardRow(uid); return f.row ? cleanCard(parseJson(f.row[2], null)) : null; }
 function writeCard(user, card) {
-  const f = findCardRow(user.userId), vals = [user.userId, user.displayName || '', JSON.stringify(card), new Date()];
+  const f = findCardRow(user.userId), vals = [user.userId, sheetText(user.displayName || ''), JSON.stringify(card), new Date()];
   if (f.index) f.sh.getRange(f.index, 1, 1, 4).setValues([vals]); else f.sh.appendRow(vals);
 }
 function mergeIntoCard(user, day, names) {
@@ -496,13 +498,17 @@ function getCard(user) {
     v.mine = creatorOf(wallRows[id]) === user.userId;
     return v;
   });
-  return { card, onWall, walls };
+  return { card, cardVersion: JSON.stringify(card), onWall, walls };
 }
 
-function saveCard(user, input) {
+function saveCard(user, input, version) {
   const card = cleanCard(input);
-  withLock(() => writeCard(user, card));
-  return { card };
+  return withLock(() => {
+    const current = readCard(user.userId) || blankCard();
+    if (typeof version !== 'string' || version !== JSON.stringify(current)) throw new Error('代禱卡已在其他地方變更，請重新載入後再合併你的修改');
+    writeCard(user, card);
+    return { card, cardVersion: JSON.stringify(card) };
+  });
 }
 
 /* ---------- 代禱牆成員：只有建立者、總管理者和按「加入」的人看得到名單 ----------
@@ -533,7 +539,7 @@ function touchMember(user, wallId) {
     const last = m.row[2] instanceof Date ? m.row[2].getTime() : 0;
     if (Date.now() - last < 30 * 60e3 && (!user.displayName || String(m.row[4] || '') === user.displayName)) return;
     joinedSheet().getRange(m.index, 3).setValue(new Date());
-    if (user.displayName && String(m.row[4] || '') !== user.displayName) joinedSheet().getRange(m.index, 5).setValue(user.displayName);
+    if (user.displayName && String(m.row[4] || '') !== user.displayName) joinedSheet().getRange(m.index, 5).setValue(sheetText(user.displayName));
   } catch (e) {}
 }
 /** 公開預覽：只有名稱、經文、各排人數，不含任何名字 */
@@ -553,7 +559,7 @@ function joinWall(user, wallId) {
   return withLock(() => {
     const f = findWall(wallId);
     JOINED_MEMO = null;
-    if (!memberOf(user.userId, wallId).row) { joinedSheet().appendRow([user.userId, wallId, new Date(), new Date(), user.displayName || '', 'member']); JOINED_MEMO = null; }
+    if (!memberOf(user.userId, wallId).row) { joinedSheet().appendRow([user.userId, wallId, new Date(), new Date(), sheetText(user.displayName || ''), 'member']); JOINED_MEMO = null; }
     return buildView(f.row, user);
   });
 }
@@ -622,6 +628,7 @@ function removeNames(user, wallId, entryIds) {
   const set = {}; (Array.isArray(entryIds) ? entryIds : []).forEach(id => { set[String(id)] = 1; });
   return withLock(() => {
     const f = findWall(wallId), manage = canManage(user, f.row);
+    if (!manage && !memberOf(user.userId, wallId).row) throw new Error('請先加入這面代禱牆');
     const nsh = sheet(SH.NAMES), data = nsh.getDataRange().getValues();
     for (let i = data.length - 1; i >= 1; i--) {
       if (!set[String(data[i][N.ID])] || String(data[i][N.WALL]) !== String(wallId)) continue;
@@ -638,6 +645,7 @@ function editName(user, wallId, entryId, name, group) {
   if (!name) throw new Error('名字不能空白');
   return withLock(() => {
     const f = findWall(wallId), w = rowToWall(f.row), manage = canManage(user, f.row);
+    if (!manage && !memberOf(user.userId, wallId).row) throw new Error('請先加入這面代禱牆');
     const nsh = sheet(SH.NAMES), data = nsh.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][N.ID]) !== String(entryId) || String(data[i][N.WALL]) !== String(wallId)) continue;
@@ -647,7 +655,7 @@ function editName(user, wallId, entryId, name, group) {
         if (!manage && !w.allowAdd) throw new Error('沒有這個排');
         w.groups.push(g); f.sh.getRange(f.index, W.GROUPS + 1).setValue(JSON.stringify(w.groups)); f.row[W.GROUPS] = JSON.stringify(w.groups);
       }
-      nsh.getRange(i + 1, N.GROUP + 1, 1, 2).setValues([[g, name]]);
+      nsh.getRange(i + 1, N.GROUP + 1, 1, 2).setValues([[sheetText(g), sheetText(name)]]);
       return buildView(f.row, user);
     }
     throw new Error('找不到這個名字，可能已經被刪除');
@@ -663,7 +671,7 @@ function moveNames(user, wallId, entryIds, group) {
     const f = findWall(wallId), w = rowToWall(f.row);
     if (w.groups.indexOf(group) < 0) { w.groups.push(group); f.sh.getRange(f.index, W.GROUPS + 1).setValue(JSON.stringify(w.groups)); f.row[W.GROUPS] = JSON.stringify(w.groups); }
     const nsh = sheet(SH.NAMES), data = nsh.getDataRange().getValues();
-    for (let i = 1; i < data.length; i++) if (set[String(data[i][N.ID])] && String(data[i][N.WALL]) === String(wallId)) nsh.getRange(i + 1, N.GROUP + 1).setValue(group);
+    for (let i = 1; i < data.length; i++) if (set[String(data[i][N.ID])] && String(data[i][N.WALL]) === String(wallId)) nsh.getRange(i + 1, N.GROUP + 1).setValue(sheetText(group));
     return buildView(f.row, user);
   });
 }
@@ -728,16 +736,17 @@ function oldApiKey() {
 }
 /** 直接向舊站雲端讀一份名單（和舊站自己讀的方式一樣，用文件 id 讀單一份，不能列出全部） */
 function fetchOldLive(id) {
-  const key = oldApiKey(); if (!key) return null;
+  const key = oldApiKey(); if (!key) throw new Error('舊站連線失敗，請稍後重試');
   try {
     const url = 'https://firestore.googleapis.com/v1/projects/' + OLD.PROJECT + '/databases/(default)/documents/lists/' + id + '?key=' + encodeURIComponent(key);
     const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (r.getResponseCode() !== 200) return null;
+    if (r.getResponseCode() === 404) return null;
+    if (r.getResponseCode() !== 200) throw new Error('舊站連線失敗');
     const f = JSON.parse(r.getContentText()).fields || {};
     const data = parseJson((f.data && f.data.stringValue) || 'null', null);
-    if (!validOldData(data)) return null;
+    if (!validOldData(data)) throw new Error('舊站資料無法讀取');
     return { data, updatedAt: parseInt((f.updatedAt && f.updatedAt.integerValue) || '0', 10) || 0 };
-  } catch (e) { return null; }
+  } catch (e) { throw new Error('舊站連線失敗，請稍後重試'); }
 }
 function findOldRow(sh, id) {
   const ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues() : [];
@@ -761,7 +770,7 @@ function claimOld(user, code) {
     }
     if (live && (!rec || live.updatedAt >= rec.updatedAt)) rec = live;
     if (!rec) return { found: false };
-    const vals = [id, JSON.stringify(rec.data), rec.updatedAt, countNames(rec.data), live ? '舊站雲端' : '匯出檔', user.userId ? (user.displayName || '') + ' (' + user.userId + ')' : '（未登入的手機）', new Date()];
+    const vals = [id, JSON.stringify(rec.data), rec.updatedAt, countNames(rec.data), live ? '舊站雲端' : '匯出檔', user.userId ? sheetText((user.displayName || '') + ' (' + user.userId + ')') : '（未登入的手機）', new Date()];
     if (!user.userId && prev && String(prev[5]).trim()) { vals[5] = prev[5]; vals[6] = prev[6]; } // 未登入的接回不蓋掉已登入者的紀錄
     if (at) sh.getRange(at, 1, 1, vals.length).setValues([vals]); else sh.appendRow(vals);
     return { found: true, data: rec.data, updatedAt: rec.updatedAt, nameCount: countNames(rec.data) };

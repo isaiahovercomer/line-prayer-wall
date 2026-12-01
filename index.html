@@ -570,8 +570,8 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.13.0';
-const APP_DATE = '2026/11/26';
+const APP_VERSION = '1.13.1';
+const APP_DATE = '2026/12/01';
 document.documentElement.style.setProperty('--app-ver', JSON.stringify(`我的代禱卡．小區代禱牆 v${APP_VERSION}（${APP_DATE}）`));
 
 /* ================= 設定 ================= */
@@ -914,7 +914,7 @@ async function demoApi(action, d) {
       w.names[g] = (w.names[g] || []).filter(x => x !== n); return { ok: true, wall: demoView(w) };
     }
     case 'getCard': return { ok: true, card: JSON.parse(JSON.stringify(demo.card)), onWall: demo.onWall, walls: demo.walls.map(demoView) };
-    case 'saveCard': demo.card = JSON.parse(JSON.stringify(d.card)); return { ok: true, card: d.card };
+    case 'saveCard': demo.card = JSON.parse(JSON.stringify(d.card)); return { ok: true, card: d.card, cardVersion: JSON.stringify(d.card) };
     case 'myData': return { ok: true, displayName: demo.me.displayName, entries: [{ wall: '小區福音代禱牆', group: '霧峰姊妹排', name: '康英滿', time: '2026/11/20' }], walls: ['小區福音代禱牆'] };
     case 'deleteMyData': return { ok: true, entries: 1 };
     case 'claimOld': return /^[A-Z2-9]{20}$/.test(d.code) ? { ok: true, found: true, nameCount: 3, data: { days: ['家人', '親戚', '好友', '同事(學)', '鄰居', '聖徒', '馬路'].map((cat, i) => ({ cat, names: i === 0 ? ['舊站爸爸', '舊站媽媽', ''] : i === 6 ? ['早餐店老闆'] : [] })) } } : { ok: true, found: false };
@@ -927,7 +927,9 @@ async function demoApi(action, d) {
 const SESSION_KEY = 'pw.session';
 const getSession = () => { try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return s && s.expires > Date.now() + 60000 ? s : null; } catch (e) { return null; } };
 const setSession = s => { try { if (s) { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: s.token, expires: s.expires })); localStorage.setItem('pw.ever', '1'); } else localStorage.removeItem(SESSION_KEY); } catch (e) {} };
-const CACHE_OK = !DEMO;
+// 清除舊版未按帳號隔離的私人快取；重新授權前不顯示牆或代禱卡。
+try { Object.keys(localStorage).filter(k => k.startsWith('pw.c.')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+const CACHE_OK = false;
 const cacheGet = k => { if (!CACHE_OK) return null; try { return JSON.parse(localStorage.getItem('pw.c.' + k) || 'null'); } catch (e) { return null; } };
 const cacheSet = (k, v) => { if (!CACHE_OK) return; try { localStorage.setItem('pw.c.' + k, JSON.stringify(v)); } catch (e) {} };
 
@@ -1218,7 +1220,7 @@ function moveLanding() {
 let WALL = null, PICK = '', FRESH = new Set();
 
 async function wallFlow(id) {
-  const cached = cacheGet('wall.' + id);
+  const cached = null;
   if (cached) { WALL = cached; drawWall(); }
   else view(loading());
   try {
@@ -1757,6 +1759,7 @@ const CARD_CATS = ['家人', '親戚', '好友', '同事(學)', '鄰居', '聖�
 const CARD_VERSE = { text: '至於我，斷不停止為你們禱告，免得我得罪耶和華…', ref: '撒母耳記上十二章23節' };
 const blankCard = () => ({ days: CARD_CATS.map(cat => ({ cat, names: [] })) });
 const cardCats = () => (CARD || cacheGet('card') || blankCard()).days.map(d => d.cat);
+let CARD_VERSION = null, CARD_SAVE = Promise.resolve();
 let CARD = null, ON_WALL = {}, JOINED = [], CARD_SEL = new Date().getDay(), CARD_MODE = 'view', CARD_DRAFT = null, PASTE_TEXT = '', PASTE_PARSED = null;
 let PENDING_IMPORT = null, PENDING_FROM = '', SYNC_BUSY = false;
 const countList = d => d.days.reduce((s, x) => s + (x.names || []).filter(n => String(n || '').trim()).length, 0);
@@ -1823,9 +1826,18 @@ function cardText(i) {
 }
 async function persistCard(card, msg) {
   if (GUEST) { CARD = card; try { localStorage.setItem(GUEST_KEY, JSON.stringify(card)); } catch (e) {} if (msg) toast(msg); return true; }
-  CARD = card; cacheSet('card', CARD);
-  try { const r = await api('saveCard', { card }); CARD = r.card || card; cacheSet('card', CARD); if (msg) toast(msg); return true; }
-  catch (e) { toast('儲存失敗：' + e.message); return false; }
+  CARD = card;
+  const snapshot = JSON.parse(JSON.stringify(card));
+  const task = CARD_SAVE.then(async () => {
+    if (CARD_VERSION === null) throw new Error('請重新載入代禱卡後再儲存');
+    const r = await api('saveCard', { card: snapshot, cardVersion: CARD_VERSION });
+    CARD_VERSION = r.cardVersion;
+    if (CARD === card) { CARD = r.card || card; }
+    if (msg) toast(msg);
+    return true;
+  });
+  CARD_SAVE = task.catch(() => { CARD_VERSION = null; });
+  try { return await task; } catch (e) { toast('儲存失敗：' + e.message); return false; }
 }
 
 function renderCard() {
@@ -2274,7 +2286,7 @@ async function platformFlow() {
   const cached = cacheGet('platform'), cachedCard = cacheGet('card'), cx = cacheGet('cardx');
   const boot = api('boot').then(r => [r.me, { walls: r.created }, r]); // 首頁資料一次拿齊（r.walls 是我參與的代禱牆）
   const manageId = PARAMS.get('manage');
-  const apply = ([me, r, c]) => { ME = me; WALLS = r.walls; CARD = c.card; ON_WALL = c.onWall || {}; JOINED = c.walls || []; cacheSet('platform', { me: ME, walls: WALLS }); cacheSet('card', CARD); cacheSet('cardx', { onWall: ON_WALL, walls: JOINED }); seedWalls(); };
+  const apply = ([me, r, c]) => { ME = me; WALLS = r.walls; CARD = c.card; CARD_VERSION = c.cardVersion || (DEMO ? JSON.stringify(c.card) : null); ON_WALL = c.onWall || {}; JOINED = c.walls || []; cacheSet('platform', { me: ME, walls: WALLS }); cacheSet('card', CARD); cacheSet('cardx', { onWall: ON_WALL, walls: JOINED }); seedWalls(); };
   const first = () => {
     if (manageId && WALLS.some(w => w.id === manageId)) { TAB = 'walls'; go({ view: 'detail', id: manageId }); }
     else { render(); if (!PARAMS.has('notour')) maybeStartTour(); }
@@ -2301,7 +2313,7 @@ async function autoMigrate() {
   let inc = blankCardLocal(), cloud = false;
   if (move && move.n) { const d = decodeList('#n=' + move.n); if (d) inc = mergeCard(inc, d).card; }
   if (gc) inc = mergeCard(inc, gc).card;
-  if (move && move.s) { try { const r = await api('claimOld', { code: move.s }); if (r.found) { inc = mergeCard(inc, r.data).card; cloud = true; } } catch (e) {} }
+  if (move && move.s) { try { const r = await api('claimOld', { code: move.s }); if (r.found) { inc = mergeCard(inc, r.data).card; cloud = true; } } catch (e) { MIGRATING = null; if (ROUTE.view === 'tabs') render(); toast('舊同步碼查詢失敗，搬家資料已保留，請稍後重試'); return; } }
   const m = mergeCard(CARD, inc);
   const saved = await persistCard(m.card);
   if (!saved) { MIGRATING = null; if (ROUTE.view === 'tabs') render(); toast('名單還沒存到雲端，請稍後再打開一次，會再自動同步'); return; }   // 沒存成功就不要清掉搬家資料，下次再試
@@ -2593,11 +2605,11 @@ async function myDataFlow() {
       ${d.entries.length ? `<ul class="mylist">${d.entries.map(e => `<li>${esc(e.name)}<br><span class="muted small">${esc(e.wall)}・${esc(e.group)}・${esc(e.time)}</span></li>`).join('')}</ul>` : '<p class="muted">沒有。</p>'}
       <p><b>我的代禱卡：</b>${d.cardCount || 0} 個名字（只有你看得到）</p>
       ${d.walls.length ? `<p class="muted small">你建立了 ${d.walls.length} 面代禱牆（${esc(d.walls.join('、'))}），請在平台「已建立」裡管理或刪除。</p>` : ''}
-      <button class="btn danger" id="del-me" style="margin-top:10px">刪除我填過的名字與登入紀錄</button>
+      <button class="btn danger" id="del-me" style="margin-top:10px">刪除我的代禱卡、填過的名字、參與及登入紀錄</button>
     </div>${back}</section>`);
-  $('del-me').onclick = () => armThen($('del-me'), '確定刪除？再按一次', async () => {
+  $('del-me').onclick = () => armThen($('del-me'), '確定刪除代禱卡、填過的名字、參與及登入紀錄？再按一次', async () => {
     $('del-me').disabled = true;
-    try { const r = await api('deleteMyData'); setSession(null); view(`<section class="solo"><div class="msg-card"><div style="font-size:34px">✓</div><h1>已刪除</h1><p>已移除你填過的 ${r.entries} 個名字和登入紀錄。</p></div>${back}</section>`); }
+    try { const r = await api('deleteMyData'); setSession(null); try { Object.keys(localStorage).filter(k => k.startsWith('pw.c.') || ['pw.guest.card', 'pw.move', 'pw.moved', 'pw.draft'].includes(k) || k.startsWith('pw.marks.')).forEach(k => localStorage.removeItem(k)); } catch (e) {} CARD = null; WALL = null; view(`<section class="solo"><div class="msg-card"><div style="font-size:34px">✓</div><h1>已刪除</h1><p>已刪除你的整份代禱卡、填過的 ${r.entries} 個名字、參與紀錄與登入紀錄。</p></div>${back}</section>`); }
     catch (e) { toast(e.message); $('del-me').disabled = false; }
   });
 }
