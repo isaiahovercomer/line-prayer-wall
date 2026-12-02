@@ -209,9 +209,13 @@
   /* ---------- 個人代禱卡（同金香壇代禱卡） ---------- */
   .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 16px; }
   .day { appearance: none; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 12px; padding: 6px 0 5px; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; position: relative; min-height: 52px; }
-  .day .wd { font-family: var(--kai); font-size: .95rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+  .day .wd { font-family: var(--kai); font-size: .95rem; line-height: 1.3; text-align: center; overflow-wrap: normal; word-break: keep-all; hyphens: none; }
+  html[lang="en"] .day .wd { font-family: var(--sans); font-size: .68rem; letter-spacing: 0; line-height: 1.15; }
+  html[lang="en"] .day[data-day="0"] .wd { font-size: .62rem; }
   html[lang="en"] .day .wd { font-size: .7rem; }
   .day .ct { font-size: .66rem; color: var(--muted); line-height: 1.3; white-space: nowrap; }
+  html[lang="en"] .day { min-height: 58px; padding: 5px 1px 4px; }
+  html[lang="en"] .day .ct { white-space: normal; overflow-wrap: break-word; word-break: break-word; font-size: .55rem; line-height: 1.15; text-align: center; max-width: 100%; padding: 0 1px; }
   .day.today::after { content: ""; position: absolute; top: -4px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--olive); border: 2px solid var(--paper); }
   .day.on { background: var(--bar); border-color: var(--bar); color: #fff; }
   .day.on .ct { color: rgba(255,255,255,.85); }
@@ -620,7 +624,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, language: navigator.
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.16.0';
+const APP_VERSION = '1.17.0';
 const APP_DATE = '2026/12/02';
 function updateVersionLabel() { document.documentElement.style.setProperty('--app-ver', JSON.stringify(`${t('title')} v${APP_VERSION} (${APP_DATE})`)); }
 updateVersionLabel();
@@ -1476,7 +1480,7 @@ function drawWall() {
         <div><b data-i18n="alsoCard">${t('alsoCard')}</b><small data-i18n="alsoCardHelp">${t('alsoCardHelp')}</small></div>
         <label class="switch"><input type="checkbox" id="tocard" ${toCard ? 'checked' : ''} data-i18n-aria-label="alsoCard" aria-label="${t('alsoCard')}"><span></span></label>
       </div>
-      <div class="day-pick" id="card-day" role="group" data-i18n-aria-label="cardDay" aria-label="${t('cardDay')}" ${toCard ? '' : 'hidden'}>${cardCats().map((c, i) => `<button type="button" data-cd="${i}" aria-pressed="${i === cardDay}">${dayLabel(i)}・${esc(c)}</button>`).join('')}</div>
+      <div class="day-pick" id="card-day" role="group" data-i18n-aria-label="cardDay" aria-label="${t('cardDay')}" ${toCard ? '' : 'hidden'}>${cardCats().map((c, i) => `<button type="button" data-cd="${i}" aria-pressed="${i === cardDay}">${dayLabel(i)}・${esc(displayCat(c))}</button>`).join('')}</div>
       <p class="posted" id="posted" hidden></p>
     </section>` : ''}
     <section class="card" aria-labelledby="list-h"><span class="card-deco" aria-hidden="true">${SPRIG_SVG}</span>
@@ -1559,7 +1563,7 @@ async function submitNames() {
     if (g) g.names.filter(n => r.added.includes(n.name)).forEach(n => FRESH.add(n.id));
     SCROLL_KEEP = 0; drawWall();
     const say = (r.added.length ? t('namesAdded', { group: r.group, n: r.added.length }) : '') + (r.skipped.length ? ' ' + t('alreadyInList', { names: r.skipped.join(', ') }) : '');
-    toast(say + (r.cardAdded && r.cardAdded.added.length ? t('alsoAddedCard', { cat: r.cardAdded.cat }) : ''));
+    toast(say + (r.cardAdded && r.cardAdded.added.length ? t('alsoAddedCard', { cat: displayCat(r.cardAdded.cat) }) : ''));
     if (auto && r.added.length) await postWall(WALL, t('namesAdded', { group: r.group, n: r.added.length }));
     const list = $('list-h'); if (list) setTimeout(() => list.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
   } catch (e) {
@@ -1851,6 +1855,12 @@ const WD = ['日', '一', '二', '三', '四', '五', '六'];
 const dayLabel = i => t(['daySun', 'dayMon', 'dayTue', 'dayWed', 'dayThu', 'dayFri', 'daySat'][i]);
 const CARD_CATS = ['家人', '親戚', '好友', '同事(學)', '鄰居', '聖徒', '馬路'];
 const CARD_VERSE = { text: '至於我，斷不停止為你們禱告，免得我得罪耶和華…', ref: '撒母耳記上十二章23節' };
+/* English verse: American Standard Version (1901), public domain. Recovery Version English is copyrighted and is not used. */
+const CARD_VERSE_EN = { text: 'Moreover as for me, far be it from me that I should sin against Jehovah in ceasing to pray for you: but I will instruct you in the good and the right way.', ref: '1 Samuel 12:23' };
+const CARD_CAT_KEY = { '家人': 'catFamily', '親戚': 'catRelatives', '好友': 'catFriends', '同事(學)': 'catColleagues', '鄰居': 'catNeighbors', '聖徒': 'catSaints', '馬路': 'catStreet' };
+const displayCat = cat => { const key = CARD_CAT_KEY[cat]; return key ? t(key) : cat; };
+const cardVerse = () => i18n.language === 'en' ? CARD_VERSE_EN : CARD_VERSE;
+const dayTabLabel = i => i18n.language === 'en' ? (i === 0 ? "Lord’s<br>Day" : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i - 1]) : (i === 0 ? '主日' : WD[i]);
 const blankCard = () => ({ days: CARD_CATS.map(cat => ({ cat, names: [] })) });
 const cardCats = () => (CARD || cacheGet('card') || blankCard()).days.map(d => d.cat);
 let CARD = null, ON_WALL = {}, JOINED = [], CARD_SEL = new Date().getDay(), CARD_MODE = 'view', CARD_DRAFT = null, PASTE_TEXT = '', PASTE_PARSED = null;
@@ -1915,7 +1925,7 @@ function parsePasted(txt, defDay) {
 }
 function cardText(i) {
   const d = CARD.days[i];
-  return `${t('cardTextTitle')}｜${dayLabel(i)}－${d.cat}\n${d.names.length ? d.names.map((n, k) => `${k + 1}. ${n}`).join('\n') : t('emptyListText')}\n\n${t('verseReference')}「${CARD_VERSE.text}」\n\n${t('cardLink')}: https://liff.line.me/${LIFF_ID}?tab=card`;
+  return `${t('cardTextTitle')}｜${dayLabel(i)}－${displayCat(d.cat)}\n${d.names.length ? d.names.map((n, k) => `${k + 1}. ${n}`).join('\n') : t('emptyListText')}\n\n${t('verseReference')}「${cardVerse().text}」\n\n${t('cardLink')}: https://liff.line.me/${LIFF_ID}?tab=card`;
 }
 async function persistCard(card, msg) {
   if (GUEST) { CARD = card; try { localStorage.setItem(GUEST_KEY, JSON.stringify(card)); } catch (e) {} if (msg) toast(msg); return true; }
@@ -1928,7 +1938,7 @@ function renderCard() {
   if (!CARD) { $('panel').innerHTML = loading(); return; }
   const today = new Date().getDay(), sel = CARD_SEL, d = CARD.days[sel];
   const marked = new Set((MARKS[sel] || []).filter(n => d.names.includes(n)));
-  const dayNav = `<nav class="days" role="tablist" aria-label="${t('selectPrayerDay')}">${CARD.days.map((x, i) => `<button role="tab" aria-selected="${i === sel}" class="day ${i === sel ? 'on' : ''} ${i === today ? 'today' : ''}" data-day="${i}"><span class="wd">${i18n.language === 'en' ? ['Lord’s Day', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i] : (i === 0 ? '主日' : WD[i])}</span><span class="ct">${esc(x.cat)}</span></button>`).join('')}</nav>`;
+  const dayNav = `<nav class="days" role="tablist" aria-label="${t('selectPrayerDay')}">${CARD.days.map((x, i) => `<button role="tab" aria-selected="${i === sel}" class="day ${i === sel ? 'on' : ''} ${i === today ? 'today' : ''}" data-day="${i}"><span class="wd">${dayTabLabel(i)}</span><span class="ct">${esc(displayCat(x.cat))}</span></button>`).join('')}</nav>`;
   const pend = SYNC_BUSY && PENDING_FROM === 'old' ? `<div class="import-note"><p><b>${t('importSyncing')}</b></p></div>`
     : PENDING_IMPORT ? `<div class="import-note"><p><b>${PENDING_FROM === 'old' ? t('importOld') : PENDING_FROM === 'guest' ? t('importGuest') : t('importReceived')}</b> (${countList(PENDING_IMPORT)} ${t('namesCount')}) ${t('importQuestion')}</p><div class="actions"><button class="btn small send" id="imp-ok">${t('merge')}</button><button class="btn small ghost" id="imp-no">${t('skip')}</button></div></div>` : '';
   let body = '';
@@ -1942,7 +1952,7 @@ function renderCard() {
     const p = PASTE_PARSED;
     body = `<div class="paste"><p class="paste-title">${t('pasteNames')}</p>
       <p class="paste-sub">${t('pasteHelp')}</p>
-      ${p ? Object.keys(p).sort().map(k => `<p class="paste-day">${dayLabel(+k)}－${esc(CARD.days[k].cat)}（${p[k].length}）</p><div class="names">${p[k].map(x => `<span class="name"><span>${esc(x)}</span></span>`).join('')}</div>`).join('') : `<textarea class="inp" id="paste-in" placeholder="${t('pasteExample')}">${esc(PASTE_TEXT)}</textarea>`}
+      ${p ? Object.keys(p).sort().map(k => `<p class="paste-day">${dayLabel(+k)}－${esc(displayCat(CARD.days[k].cat))}（${p[k].length}）</p><div class="names">${p[k].map(x => `<span class="name"><span>${esc(x)}</span></span>`).join('')}</div>`).join('') : `<textarea class="inp" id="paste-in" placeholder="${t('pasteExample')}">${esc(PASTE_TEXT)}</textarea>`}
       <div class="actions">${p ? `<button class="btn small send" id="paste-add">${t('addToList')}</button><button class="btn small ghost" id="paste-back">${t('backEdit')}</button>` : `<button class="btn small send" id="paste-parse">${t('parseNames')}</button><button class="btn small ghost" id="paste-cancel">${t('cancel')}</button>`}</div></div>`;
   } else if (CARD_MODE === 'code') {
     const code = encodeList(CARD);
@@ -1974,11 +1984,11 @@ function renderCard() {
   $('panel').innerHTML = `${cardHeroHtml()}${migrateNote()}${pend}${GUEST && !PENDING_IMPORT && !MIGRATING ? guestNote() : ''}${oldHelpNote()}${dayNav}
     <div id="card-shot">
     <section class="pcard">
-      <div class="head"><h2><span class="wd">${dayLabel(sel)}</span><span class="dash">－</span>${esc(d.cat)}</h2>${sel === today ? `<span class="tag">${t('today')}</span>` : ''}</div>
+      <div class="head"><h2><span class="wd">${dayLabel(sel)}</span><span class="dash">－</span>${esc(displayCat(d.cat))}</h2>${sel === today ? `<span class="tag">${t('today')}</span>` : ''}</div>
       ${body}
     </section>
     ${ornament()}
-    <blockquote class="verse">${esc(CARD_VERSE.text)}<cite>${esc(CARD_VERSE.ref)}</cite></blockquote>
+    <blockquote class="verse">${esc(cardVerse().text)}<cite>${esc(cardVerse().ref)}</cite></blockquote>
     </div>`;
   bindCard();
 }
@@ -2055,11 +2065,11 @@ function cardPoster(sel) {
   return offscreen(`<div class="poster-card">
     ${cardHeroHtml()}
     <section class="pcard">
-      <div class="head"><h2><span class="wd">${dayLabel(sel)}</span><span class="dash">－</span>${esc(d.cat)}</h2></div>
+      <div class="head"><h2><span class="wd">${dayLabel(sel)}</span><span class="dash">－</span>${esc(displayCat(d.cat))}</h2></div>
       <div class="grid-wrap">${gridDeco(sel)}<div class="grid">${slots.map(n => n ? `<div class="cell ${marked.has(n) ? 'done' : ''}"><span class="mk"><span>${esc(n)}</span></span></div>` : '<div class="cell empty-cell"></div>').join('')}</div></div>
     </section>
     ${ornament()}
-    <blockquote class="verse">${esc(CARD_VERSE.text)}<cite>${esc(CARD_VERSE.ref)}</cite></blockquote>
+    <blockquote class="verse">${esc(cardVerse().text)}<cite>${esc(cardVerse().ref)}</cite></blockquote>
   </div>`);
 }
 function readDraft() {
@@ -2105,7 +2115,7 @@ function renderToWall() {
         <button class="btn send" id="to-create">${t('createWall')}</button></section>` : `
     <section class="card dot">
       <h2>${t('chooseNames')} <small>${t('selected')} ${TOWALL.picked.size}</small></h2>
-      ${cardNames.length ? order.map(({ i, d }) => `<p class="paste-day">${dayLabel(i)}－${esc(d.cat)}</p>
+      ${cardNames.length ? order.map(({ i, d }) => `<p class="paste-day">${dayLabel(i)}－${esc(displayCat(d.cat))}</p>
         <div class="pick-names">${d.names.map(n => `<button type="button" data-pk="${esc(n)}" aria-pressed="${TOWALL.picked.has(n)}">${esc(n)}${ON_WALL[n] ? `<small>${t('walls')}</small>` : ''}</button>`).join('')}</div>`).join('') : `<p class="muted">${t('emptyCardNames')}</p>`}
       <p class="hint">${t('wallPrivacy')}</p>
     </section>

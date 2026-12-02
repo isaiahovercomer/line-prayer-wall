@@ -43,3 +43,14 @@ test('dynamic backend error prefixes and limits are translated', () => {
   assert.equal(i18n.translateBackend('一次最多填 30 位，請分次送出'), 'Enter at most 30 names at a time.');
   assert.equal(i18n.translateBackend('LINE 登入失敗：denied'), 'LINE sign-in failed: denied');
 });
+
+test('default prayer-day categories and verse reference have English labels', () => {
+  const i18n = createI18n({ language: 'en-US' });
+  assert.equal(i18n.t('catFamily'), 'Family');
+  assert.equal(i18n.t('catColleagues'), 'Colleagues/Classmates');
+  assert.equal(i18n.t('catStreet'), 'Street contacts');
+  assert.equal(i18n.t('verseReference'), '1 Samuel 12:23');
+  i18n.setLanguage('zh');
+  assert.equal(i18n.t('catFamily'), '家人');
+  assert.equal(i18n.t('catColleagues'), '同事(學)');
+});

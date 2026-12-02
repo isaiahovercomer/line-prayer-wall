@@ -76,6 +76,8 @@
       }
     };
   }
+  Object.assign(I18N.zh, { catFamily: '家人', catRelatives: '親戚', catFriends: '好友', catColleagues: '同事(學)', catNeighbors: '鄰居', catSaints: '聖徒', catStreet: '馬路' });
+  Object.assign(I18N.en, { catFamily: 'Family', catRelatives: 'Relatives', catFriends: 'Friends', catColleagues: 'Colleagues/Classmates', catNeighbors: 'Neighbors', catSaints: 'Saints', catStreet: 'Street contacts' });
   if (typeof module !== 'undefined' && module.exports) module.exports = { I18N, createI18n };
   else root.PrayerI18n = { I18N, createI18n };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
