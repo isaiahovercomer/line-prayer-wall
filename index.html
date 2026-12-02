@@ -624,7 +624,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, language: navigator.
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.17.0';
+const APP_VERSION = '1.17.1';
 const APP_DATE = '2026/12/02';
 function updateVersionLabel() { document.documentElement.style.setProperty('--app-ver', JSON.stringify(`${t('title')} v${APP_VERSION} (${APP_DATE})`)); }
 updateVersionLabel();
@@ -1855,8 +1855,8 @@ const WD = ['日', '一', '二', '三', '四', '五', '六'];
 const dayLabel = i => t(['daySun', 'dayMon', 'dayTue', 'dayWed', 'dayThu', 'dayFri', 'daySat'][i]);
 const CARD_CATS = ['家人', '親戚', '好友', '同事(學)', '鄰居', '聖徒', '馬路'];
 const CARD_VERSE = { text: '至於我，斷不停止為你們禱告，免得我得罪耶和華…', ref: '撒母耳記上十二章23節' };
-/* English verse: American Standard Version (1901), public domain. Recovery Version English is copyrighted and is not used. */
-const CARD_VERSE_EN = { text: 'Moreover as for me, far be it from me that I should sin against Jehovah in ceasing to pray for you: but I will instruct you in the good and the right way.', ref: '1 Samuel 12:23' };
+/* Holy Bible Recovery Version (Living Stream Ministry), used with authorization. 來源：https://text.recoveryversion.bible/09_1Samuel_12.htm */
+const CARD_VERSE_EN = { text: 'Moreover as for me, far be it from me that I would sin against Jehovah by ceasing to pray for you, but I will instruct you in the good and right way.', ref: '1 Sam. 12:23' };
 const CARD_CAT_KEY = { '家人': 'catFamily', '親戚': 'catRelatives', '好友': 'catFriends', '同事(學)': 'catColleagues', '鄰居': 'catNeighbors', '聖徒': 'catSaints', '馬路': 'catStreet' };
 const displayCat = cat => { const key = CARD_CAT_KEY[cat]; return key ? t(key) : cat; };
 const cardVerse = () => i18n.language === 'en' ? CARD_VERSE_EN : CARD_VERSE;
