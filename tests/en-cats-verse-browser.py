@@ -17,11 +17,10 @@ with sync_playwright() as p:
     assert labels == CATS_EN, labels
     wd0 = page.locator('nav.days [data-day="0"] .wd')
     box = wd0.bounding_box()
-    assert box and box['width'] <= 60, box
-    # should not break inside Lord's (no mid-word overflow like Lord’ / s)
-    text = wd0.inner_text().replace('\n', ' ')
-    assert "Lord" in text and "Day" in text, text
-    assert "Lord’ s" not in text and "Lord' s" not in text, text
+    assert box and box['height'] < 28, box
+    text = ' '.join(wd0.inner_text().split())
+    assert text in ("Lord’s Day", "Lord's Day"), text
+    assert wd0.evaluate('e => e.getClientRects().length') == 1
     # Wednesday title
     page.locator('nav.days [data-day="3"]').click()
     heading = page.locator('.pcard .head h2').inner_text()
@@ -30,6 +29,29 @@ with sync_playwright() as p:
     verse = page.locator('blockquote.verse').inner_text()
     assert VERSE_EN in verse and REF_EN in verse, verse
     assert '撒母耳' not in verse and '斷不停止' not in verse
+
+    # week tabs are a single nowrap row that can scroll sideways
+    for el in page.locator('nav.days .wd, nav.days .ct').all():
+        text = el.inner_text().replace('\n', ' ').strip()
+        rects = el.evaluate('e => e.getClientRects().length')
+        assert rects == 1, (text, rects)
+        assert '\n' not in el.inner_text()
+    assert "Colleagues/Classmates" in page.locator('nav.days [data-day="3"] .ct').inner_text()
+    assert page.locator('nav.days [data-day="0"] .wd').inner_text().replace('\n',' ') in ("Lord’s Day", "Lord's Day")
+    assert page.locator('nav.days [data-day="0"] .wd').evaluate('e => e.getClientRects().length') == 1
+    days = page.locator('nav.days')
+    box = days.evaluate("e => ({cw: e.clientWidth, sw: e.scrollWidth, ch: e.clientHeight})")
+    assert box['sw'] >= box['cw']
+    # today (or selected) tab is scrolled into the visible strip
+    page.evaluate('() => scrollDayTabs()')
+    vis = page.evaluate("""() => {
+      const nav = document.querySelector('nav.days');
+      const pin = nav.querySelector('.day.today') || nav.querySelector('.day.on');
+      const nr = nav.getBoundingClientRect(), pr = pin.getBoundingClientRect();
+      return pr.left >= nr.left - 8 && pr.right <= nr.right + 8;
+    }""")
+    assert vis, 'today/selected tab not in view'
+
     assert page.evaluate("displayCat('家人')") == 'Family'
     assert page.evaluate("displayCat('小組特會')") == '小組特會'
     page.evaluate("() => { CARD.days[3].cat = '小組特會'; CARD_SEL = 3; CARD_MODE = 'view'; renderCard(); }")
