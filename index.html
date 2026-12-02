@@ -699,8 +699,9 @@ document.addEventListener('click', e => {
   i18n.setLanguage(i18n.language === 'zh' ? 'en' : 'zh');
   i18n.applyI18n(document);
   updateVersionLabel();
-  if (document.title === PrayerI18n.I18N.zh.title || document.title === PrayerI18n.I18N.en.title) document.title = t('title');
-  if (typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB !== 'new' && CARD_MODE === 'view') render();
+  if (document.querySelector('.install-steps, #do-install')) document.title = t('install') + ' — ' + t('title');
+  else if (document.title === PrayerI18n.I18N.zh.title || document.title === PrayerI18n.I18N.en.title) document.title = t('title');
+  if (document.getElementById('panel') && typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB !== 'new' && CARD_MODE === 'view') render();
   // A full render can discard unsaved inputs. Translate existing marked nodes in place.
   document.querySelectorAll('[data-lang-toggle]').forEach(b => b.setAttribute('aria-label', t('language')));
 });
@@ -2063,57 +2064,57 @@ function renderToWall() {
   const cardNames = CARD.days.map((d, i) => ({ i, d })).filter(x => x.d.names.length);
   const order = cardNames.sort((a, b) => (a.i === CARD_SEL ? -1 : b.i === CARD_SEL ? 1 : a.i - b.i));
   const w = open.find(x => x.id === TOWALL.wallId);
-  view(`<div class="subbar"><button class="back" id="back">‹ 代禱卡</button><h1>放上代禱牆</h1><span></span></div>
-    ${!open.length ? `<section class="card dot"><h2>還沒有可以放的代禱牆</h2>
-        <p class="muted">從群組裡的代禱牆圖卡打開一次，那面代禱牆就會出現在這裡。也可以自己建立一面，再發到群組。</p>
-        <button class="btn send" id="to-create">建立代禱牆</button></section>` : `
+  view(`<div class="subbar"><button class="back" id="back">‹ ${t('card')}</button><h1>${t('addToWall')}</h1><span></span></div>
+    ${!open.length ? `<section class="card dot"><h2>${t('noAvailableWalls')}</h2>
+        <p class="muted">${t('noAvailableHelp')}</p>
+        <button class="btn send" id="to-create">${t('createWall')}</button></section>` : `
     <section class="card dot">
-      <h2>選名字 <small>已選 ${TOWALL.picked.size}</small></h2>
+      <h2>${t('chooseNames')} <small>${t('selected')} ${TOWALL.picked.size}</small></h2>
       ${cardNames.length ? order.map(({ i, d }) => `<p class="paste-day">${dayLabel(i)}－${esc(d.cat)}</p>
-        <div class="pick-names">${d.names.map(n => `<button type="button" data-pk="${esc(n)}" aria-pressed="${TOWALL.picked.has(n)}">${esc(n)}${ON_WALL[n] ? '<small>牆</small>' : ''}</button>`).join('')}</div>`).join('') : '<p class="muted">代禱卡還沒有名字，先回去編輯名單。</p>'}
-      <p class="hint">放上代禱牆的名字，同一面牆的人都看得到。可以只寫姓氏加稱呼。</p>
+        <div class="pick-names">${d.names.map(n => `<button type="button" data-pk="${esc(n)}" aria-pressed="${TOWALL.picked.has(n)}">${esc(n)}${ON_WALL[n] ? `<small>${t('walls')}</small>` : ''}</button>`).join('')}</div>`).join('') : `<p class="muted">${t('emptyCardNames')}</p>`}
+      <p class="hint">${t('wallPrivacy')}</p>
     </section>
     <section class="card">
-      <h2>選代禱牆</h2>
-      <div class="wall-pick">${open.map(x => `<button type="button" data-wp="${esc(x.id)}" aria-pressed="${x.id === TOWALL.wallId}" style="${themeVars(themeOf(x))}"><b>${esc(x.title)}</b><span>${x.total} 位福音朋友・${x.list.length} 個排</span></button>`).join('')}</div>
-      ${w ? `<p class="step" style="margin-top:16px"><b>排</b>選擇你的排</p>
+      <h2>${t('chooseWall')}</h2>
+      <div class="wall-pick">${open.map(x => `<button type="button" data-wp="${esc(x.id)}" aria-pressed="${x.id === TOWALL.wallId}" style="${themeVars(themeOf(x))}"><b>${esc(x.title)}</b><span>${x.total} ${t('friends')}・${x.list.length} ${t('groups')}</span></button>`).join('')}</div>
+      ${w ? `<p class="step" style="margin-top:16px"><b>${t('groupLabel')}</b>${t('chooseGroup')}</p>
         <div class="group-pick">${w.list.map(g => `<button type="button" data-gp="${esc(g.name)}" aria-pressed="${g.name === TOWALL.group}"><span>${esc(g.name)}</span>${g.names.length ? `<span class="c">${g.names.length}</span>` : ''}</button>`).join('')}</div>` : ''}
     </section>
-    <div class="dock"><div class="inner"><button class="btn send" id="tw-go">${ICON_SEND}放上代禱牆</button></div></div>`}`);
+    <div class="dock"><div class="inner"><button class="btn send" id="tw-go">${ICON_SEND}${t('addToWall')}</button></div></div>`}`);
   $('back').onclick = () => { TAB = 'card'; go({ view: 'tabs' }); };
   if ($('to-create')) { $('to-create').onclick = () => { TAB = 'new'; go({ view: 'tabs' }); }; return; }
   document.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => {
     const n = b.dataset.pk; TOWALL.picked.has(n) ? TOWALL.picked.delete(n) : TOWALL.picked.add(n);
     b.setAttribute('aria-pressed', TOWALL.picked.has(n));
-    document.querySelector('.card h2 small').textContent = `已選 ${TOWALL.picked.size}`;
+    document.querySelector('.card h2 small').textContent = `${t('selected')} ${TOWALL.picked.size}`;
   });
   document.querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { TOWALL.wallId = b.dataset.wp; TOWALL.group = ''; const y = scrollY; renderToWall(); scrollTo(0, y); });
   document.querySelectorAll('[data-gp]').forEach(b => b.onclick = () => { TOWALL.group = b.dataset.gp; document.querySelectorAll('[data-gp]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('tw-go').onclick = async () => {
-    if (!TOWALL.picked.size) return toast('請先選名字');
-    if (!TOWALL.wallId) return toast('請選一面代禱牆');
-    if (!TOWALL.group) return toast('請選擇你的排');
-    const btn = $('tw-go'); btn.disabled = true; btn.textContent = '放上中…';
+    if (!TOWALL.picked.size) return toast(t('chooseNamesFirst'));
+    if (!TOWALL.wallId) return toast(t('chooseWallFirst'));
+    if (!TOWALL.group) return toast(t('chooseGroupFirst'));
+    const btn = $('tw-go'); btn.disabled = true; btn.textContent = t('adding');
     try {
       const r = await api('addNames', { wallId: TOWALL.wallId, group: TOWALL.group, names: [...TOWALL.picked] });
       const i = JOINED.findIndex(x => x.id === r.wall.id); if (i >= 0) JOINED[i] = { ...JOINED[i], ...r.wall };
       [...TOWALL.picked].forEach(n => { (ON_WALL[n] = ON_WALL[n] || []).includes(r.wall.title) || ON_WALL[n].push(r.wall.title); });
       cacheSet('cardx', { onWall: ON_WALL, walls: JOINED });
       renderToWallDone(r);
-    } catch (e) { toast(e.message); btn.disabled = false; btn.innerHTML = `${ICON_SEND}放上代禱牆`; }
+    } catch (e) { toast(e.message); btn.disabled = false; btn.innerHTML = `${ICON_SEND}${t('addToWall')}`; }
   };
 }
 function renderToWallDone(r) {
   applyTheme(r.wall);
   view(`<section class="solo"><div class="msg-card">
       <div class="empty-art">${pomSvg()}<span class="sp">${SPRIG_SVG}</span></div>
-      <h1>已放上代禱牆</h1>
-      <p>${r.added.length ? `已為「${esc(r.group)}」加入 ${r.added.length} 位：${esc(r.added.join('、'))}` : ''}${r.skipped.length ? `<br><span class="muted small">${esc(r.skipped.join('、'))} 已經在名單上</span>` : ''}</p>
-      <p class="muted small">${esc(r.wall.title)}：共 ${r.wall.total} 位福音朋友</p>
+      <h1>${t('addedWall')}</h1>
+      <p>${r.added.length ? i18n.language === 'en' ? `Added ${r.added.length} to ${esc(r.group)}: ${esc(r.added.join(', '))}` : `已為「${esc(r.group)}」加入 ${r.added.length} 位：${esc(r.added.join('、'))}` : ''}${r.skipped.length ? `<br><span class="muted small">${esc(r.skipped.join('、'))} ${t('alreadyListed')}</span>` : ''}</p>
+      <p class="muted small">${esc(r.wall.title)}：${t('wallCount')} ${r.wall.total} ${t('friends')}</p>
     </div>
     <div class="pv-panel" style="margin-top:14px">${cardHtml(r.wall)}</div>
     ${shareBar('dn-bar')}
-    <div class="btn-grid"><button class="btn" id="dn-open">打開代禱牆</button><button class="btn ghost" id="dn-back">回到代禱卡</button></div>
+    <div class="btn-grid"><button class="btn" id="dn-open">${t('openWall')}</button><button class="btn ghost" id="dn-back">${t('backCard')}</button></div>
   </section>`);
   bindShareBar('dn-bar', { text: () => textList(r.wall), shot: () => wallShot(r.wall), name: () => wallShotName(r.wall), line: () => share(r.wall) });
   $('dn-open').onclick = () => { location.href = `${location.pathname}?wall=${encodeURIComponent(r.wall.id)}${DEMO ? '&demo' : ''}`; };
@@ -2644,20 +2645,20 @@ async function myDataFlow() {
   resetTheme();
   view(loading());
   const d = await api('myData');
-  const back = `<button class="btn ghost" style="margin-top:12px" onclick="location.href=location.pathname${DEMO ? "+'?demo'" : ''}">回到平台</button>`;
+  const back = `<button class="btn ghost" style="margin-top:12px" onclick="location.href=location.pathname${DEMO ? "+'?demo'" : ''}" data-i18n="backPlatform">${t('backPlatform')}</button>`;
   view(`<section class="solo"><div class="msg-card" style="text-align:left">
-      <h1>我的個人資料</h1>
-      <p class="muted small">系統只記錄你的 LINE 名稱、LINE 內部識別碼，以及你填過的名字。</p>
-      <p><b>LINE 名稱：</b>${esc(d.displayName)}</p>
-      <p style="margin-bottom:0"><b>我填過的名字（${d.entries.length}）</b></p>
-      ${d.entries.length ? `<ul class="mylist">${d.entries.map(e => `<li>${esc(e.name)}<br><span class="muted small">${esc(e.wall)}・${esc(e.group)}・${esc(e.time)}</span></li>`).join('')}</ul>` : '<p class="muted">沒有。</p>'}
-      <p><b>我的代禱卡：</b>${d.cardCount || 0} 個名字（只有你看得到）</p>
-      ${d.walls.length ? `<p class="muted small">你建立了 ${d.walls.length} 面代禱牆（${esc(d.walls.join('、'))}），請在平台「已建立」裡管理或刪除。</p>` : ''}
-      <button class="btn danger" id="del-me" style="margin-top:10px">刪除我填過的名字與登入紀錄</button>
+      <h1 data-i18n="personal">${t('personal')}</h1>
+      <p class="muted small" data-i18n="profileIntro">${t('profileIntro')}</p>
+      <p><b data-i18n="lineName">${t('lineName')}</b>${esc(d.displayName)}</p>
+      <p style="margin-bottom:0"><b><span data-i18n="namesEntered">${t('namesEntered')}</span>（${d.entries.length}）</b></p>
+      ${d.entries.length ? `<ul class="mylist">${d.entries.map(e => `<li>${esc(e.name)}<br><span class="muted small">${esc(e.wall)}・${esc(e.group)}・${esc(e.time)}</span></li>`).join('')}</ul>` : `<p class="muted" data-i18n="none">${t('none')}</p>`}
+      <p><b data-i18n="card">${t('card')}</b>：${d.cardCount || 0} <span data-i18n="privateNames">${t('privateNames')}</span></p>
+      ${d.walls.length ? `<p class="muted small">${d.walls.length} (${esc(d.walls.join('、'))}) — <span data-i18n="profileWalls">${t('profileWalls')}</span></p>` : ''}
+      <button class="btn danger" id="del-me" style="margin-top:10px" data-i18n="deleteMyData">${t('deleteMyData')}</button>
     </div>${back}</section>`);
-  $('del-me').onclick = () => armThen($('del-me'), '確定刪除？再按一次', async () => {
+  $('del-me').onclick = () => armThen($('del-me'), t('removeConfirm'), async () => {
     $('del-me').disabled = true;
-    try { const r = await api('deleteMyData'); setSession(null); view(`<section class="solo"><div class="msg-card"><div style="font-size:34px">✓</div><h1>已刪除</h1><p>已移除你填過的 ${r.entries} 個名字和登入紀錄。</p></div>${back}</section>`); }
+    try { await api('deleteMyData'); setSession(null); view(`<section class="solo"><div class="msg-card"><div style="font-size:34px">✓</div><h1 data-i18n="deleted">${t('deleted')}</h1><p data-i18n="removedData">${t('removedData')}</p></div>${back}</section>`); }
     catch (e) { toast(e.message); $('del-me').disabled = false; }
   });
 }
@@ -2672,25 +2673,24 @@ function startInstall() {
   installFlow();
 }
 function installFlow() {
-  document.title = '安裝「我的代禱卡．小區代禱牆」';
-  const steps = isIOS()
-    ? `<ol class="install-steps"><li>用 <b>Safari</b> 開啟這個頁面</li><li>點下方的「分享」按鈕</li><li>往下滑，點「<b>加入主畫面</b>」</li><li>按右上角「新增」</li></ol>`
-    : `<ol class="install-steps"><li>點上面的「安裝到手機桌面」</li><li>如果沒有反應：點瀏覽器右上角「⋮」選單</li><li>選「<b>安裝應用程式</b>」或「<b>加到主畫面</b>」</li></ol>`;
+  document.title = t('install') + ' — ' + t('title');
+  const step = key => `<li data-i18n="${key}">${t(key)}</li>`;
+  const steps = `<ol class="install-steps">${(isIOS() ? ['installSafari', 'installShare', 'installAddHome', 'installAdd'] : ['installTap', 'installMenu', 'installChoose']).map(step).join('')}</ol>`;
   view(`<section class="solo"><div class="msg-card">
     <img src="icons/icon-192.png" alt="" width="88" height="88" style="border-radius:22px">
-    <h1>我的代禱卡．小區代禱牆</h1>
-    <p class="muted">把「我的代禱卡．小區代禱牆」放到手機桌面，像 App 一樣一點就開。</p>
-    ${isStandalone() ? '<p class="posted">已經安裝好了，從桌面的圖示打開即可。</p>' : `<button class="btn send" id="do-install" ${isIOS() ? 'hidden' : ''}>安裝到手機桌面</button>${steps}`}
-    <p class="muted small">第一次從桌面打開時，會請你用 LINE 帳號登入一次。</p>
-    <button class="btn ghost" id="go-platform" style="margin-top:10px">前往平台</button>
+    <h1 data-i18n="title">${t('title')}</h1>
+    <p class="muted" data-i18n="installIntro">${t('installIntro')}</p>
+    ${isStandalone() ? `<p class="posted" data-i18n="installed">${t('installed')}</p>` : `<button class="btn send" id="do-install" data-i18n="install" ${isIOS() ? 'hidden' : ''}>${t('install')}</button>${steps}`}
+    <p class="muted small" data-i18n="installFirst">${t('installFirst')}</p>
+    <button class="btn ghost" id="go-platform" style="margin-top:10px" data-i18n="goPlatform">${t('goPlatform')}</button>
   </div></section>`);
   const btn = $('do-install');
   if (btn) btn.onclick = async () => {
-    if (!installPrompt) { toast('請依照下面的步驟，從瀏覽器選單安裝'); return; }
+    if (!installPrompt) { toast(t('installInstructions')); return; }
     installPrompt.prompt();
     const r = await installPrompt.userChoice.catch(() => null);
     installPrompt = null;
-    toast(r && r.outcome === 'accepted' ? '安裝完成，可以從桌面打開了' : '已取消安裝');
+    toast(t(r && r.outcome === 'accepted' ? 'installSuccess' : 'installCanceled'));
   };
   $('go-platform').onclick = () => { location.href = `${location.origin}${location.pathname}?pwa=1`; };
 }
