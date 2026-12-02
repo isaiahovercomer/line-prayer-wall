@@ -82,6 +82,7 @@
   header.top .logo svg { width: 100%; height: 100%; display: block; }
   header.top h1 { font-family: var(--kai); font-weight: 700; font-size: clamp(1.1rem, 5.4vw, 1.5rem); letter-spacing: .06em; margin: 0; line-height: 1.25; }
   header.top .sub { margin: 2px 0 0; color: var(--muted); font-size: .85rem; letter-spacing: .04em; }
+  .lang-btn { min-height:44px; padding: 0 10px; border:1px solid var(--bar); border-radius: 12px; background:transparent; color:var(--bar); font:inherit; font-weight:700; white-space:nowrap; cursor:pointer; }
   .top-acts { display: flex; gap: 8px; flex: none; }
   .mode-btn { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
   .mode-btn svg { width: 19px; height: 19px; }
@@ -599,9 +600,13 @@
 <body>
 <main id="app"></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="i18n.js"></script>
 <script>
+const i18n = PrayerI18n.createI18n({ storage: localStorage, language: navigator.language });
+const t = key => i18n.t(key);
+i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.14.0';
+const APP_VERSION = '1.15.0';
 const APP_DATE = '2026/12/02';
 document.documentElement.style.setProperty('--app-ver', JSON.stringify(`我的代禱卡．小區代禱牆 v${APP_VERSION}（${APP_DATE}）`));
 
@@ -676,11 +681,20 @@ const getMove = () => { try { const m = JSON.parse(localStorage.getItem(MOVE_KEY
 const clearMove = () => { try { const m = getMove(); if (m) localStorage.setItem('pw.moved', JSON.stringify(moveDone().concat(moveKey(m.n, m.s)).slice(-20))); localStorage.removeItem(MOVE_KEY); } catch (e) {} };
 
 const $app = document.getElementById('app');
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-lang-toggle]')) return;
+  i18n.setLanguage(i18n.language === 'zh' ? 'en' : 'zh');
+  i18n.applyI18n(document);
+  if (typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB !== 'new' && CARD_MODE === 'view') render();
+  // A full render can discard unsaved inputs. Translate existing marked nodes in place.
+  document.querySelectorAll('[data-lang-toggle]').forEach(b => b.setAttribute('aria-label', t('language')));
+});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const SITE_TITLE = '我的代禱卡．小區代禱牆';
+const langBtn = () => `<button class="lang-btn" type="button" data-lang-toggle aria-label="${t('language')}">中 / EN</button>`;
 /** 每一頁最上面都有標頭：點標題回首頁，右邊切換淺色／深色 */
-const slimTop = () => `<header class="top slim"><a class="brand" href="./" data-home aria-label="回到首頁"><span class="logo">${pomSvg()}</span><div><h1>${SITE_TITLE}</h1></div></a><div class="top-acts">${modeBtn()}</div></header>`;
+const slimTop = () => `<header class="top slim"><a class="brand" href="./" data-home aria-label="${t('home')}"><span class="logo">${pomSvg()}</span><div><h1>${t('title')}</h1></div></a><div class="top-acts">${langBtn()}${modeBtn()}</div></header>`;
 const view = html => { $app.innerHTML = (/class="top/.test(html) ? '' : slimTop()) + html; window.scrollTo(0, 0); };
 const loading = () => `<div class="loading" role="status" aria-label="載入中"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
 const wallUrl = id => `https://liff.line.me/${LIFF_ID}?wall=${encodeURIComponent(id)}`;
@@ -1389,7 +1403,7 @@ function drawWall() {
   let toCard = true, cardDay = 2;
   try { toCard = localStorage.getItem('pw.tocard') !== '0'; const v = localStorage.getItem('pw.cardday'); if (v !== null) cardDay = +v; } catch (e) {}
   view(`
-    ${DEMO ? `<p class="demo-note">預覽模式：目前使用範例資料。</p>` : ''}
+    ${DEMO ? `<p class="demo-note">${t('demo')}</p>` : ''}
     ${heroHtml(w)}
     ${w.open ? '' : `<p class="closed-note">這面代禱牆已經停止填寫，仍然可以看名單、一起代禱。</p>`}
     ${w.open ? `<section class="card dot" aria-labelledby="fill-h">
@@ -2378,18 +2392,18 @@ function render() {
   if (ROUTE.view === 'mine') return renderMine();
   const wallCount = WALLS.length + JOINED.filter(w => !WALLS.some(x => x.id === w.id)).length;
   view(`
-    <header class="top"><a class="brand" href="./" id="home" data-home aria-label="回到首頁"><span class="logo">${pomSvg()}</span><div><h1>我的代禱卡．小區代禱牆</h1><p class="sub">金香壇代禱・以小排為單位同心代禱</p></div></a><div class="top-acts">${modeBtn()}<button class="help" id="help" type="button" aria-label="使用教學">?</button></div></header>
-    ${DEMO ? `<p class="demo-note">預覽模式：目前使用範例資料。</p>` : ''}
+    <header class="top"><a class="brand" href="./" id="home" data-home aria-label="${t('home')}"><span class="logo">${pomSvg()}</span><div><h1>${t('title')}</h1><p class="sub">${t('subtitle')}</p></div></a><div class="top-acts">${langBtn()}${modeBtn()}<button class="help" id="help" type="button" aria-label="${t('help')}">?</button></div></header>
+    ${DEMO ? `<p class="demo-note">${t('demo')}</p>` : ''}
     <nav class="tabs" role="tablist">
-      <button role="tab" aria-selected="${TAB === 'card'}" data-tab="card"><span class="ti" aria-hidden="true"></span>我的代禱卡</button>
-      <button role="tab" aria-selected="${TAB === 'walls'}" data-tab="walls"><span class="ti wall" aria-hidden="true"></span>代禱牆<span class="n">${wallCount}</span></button>
-      <button role="tab" aria-selected="${TAB === 'new'}" data-tab="new" class="tab-new"><span aria-hidden="true">＋</span> 建立</button>
-      ${ME.isAdmin ? `<button role="tab" aria-selected="false" data-tab="admin"><span class="ti admin" aria-hidden="true"></span>總管理</button>`
-        : WALLS.length ? `<button role="tab" aria-selected="false" data-tab="mine"><span class="ti admin" aria-hidden="true"></span>後台</button>` : ''}
+      <button role="tab" aria-selected="${TAB === 'card'}" data-tab="card"><span class="ti" aria-hidden="true"></span>${t('card')}</button>
+      <button role="tab" aria-selected="${TAB === 'walls'}" data-tab="walls"><span class="ti wall" aria-hidden="true"></span>${t('walls')}<span class="n">${wallCount}</span></button>
+      <button role="tab" aria-selected="${TAB === 'new'}" data-tab="new" class="tab-new"><span aria-hidden="true">＋</span> ${t('create')}</button>
+      ${ME.isAdmin ? `<button role="tab" aria-selected="false" data-tab="admin"><span class="ti admin" aria-hidden="true"></span>${t('admin')}</button>`
+        : WALLS.length ? `<button role="tab" aria-selected="false" data-tab="mine"><span class="ti admin" aria-hidden="true"></span>${t('manage')}</button>` : ''}
     </nav>
     <div id="panel"></div>
-    <footer class="page-foot">${isStandalone() ? '' : '<button class="link" id="install-link">安裝到手機桌面</button>'}${GUEST ? '<button class="link" data-login>登入 LINE</button>' : '<button class="link" onclick="myDataFlow()">我的個人資料</button>'}</footer>
-    ${TAB === 'new' && !GUEST ? `<div class="dock"><div class="inner"><button class="btn send" id="send">${ICON_SEND}建立並傳到 LINE 群組</button></div></div>` : ''}`);
+    <footer class="page-foot">${isStandalone() ? '' : `<button class="link" id="install-link">${t('install')}</button>`}${GUEST ? `<button class="link" data-login>${t('login')}</button>` : `<button class="link" onclick="myDataFlow()">${t('personal')}</button>`}</footer>
+    ${TAB === 'new' && !GUEST ? `<div class="dock"><div class="inner"><button class="btn send" id="send">${ICON_SEND}${t('send')}</button></div></div>` : ''}`);
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
     if (TAB === 'card' && CARD_MODE === 'edit' && b.dataset.tab !== 'card') return toast('請先儲存或取消編輯');
     if (b.dataset.tab === 'admin') { WSEL.clear(); WSELECTING = false; return go({ view: 'admin' }); }
