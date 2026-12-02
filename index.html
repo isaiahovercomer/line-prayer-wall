@@ -207,9 +207,10 @@
   .link { background: none; border: 0; color: var(--muted); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px 0; }
 
   /* ---------- 個人代禱卡（同金香壇代禱卡） ---------- */
-  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 16px; }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 16px; }
   .day { appearance: none; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 12px; padding: 6px 0 5px; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; position: relative; min-height: 52px; }
-  .day .wd { font-family: var(--kai); font-size: .95rem; line-height: 1.3; }
+  .day .wd { font-family: var(--kai); font-size: .95rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+  html[lang="en"] .day .wd { font-size: .7rem; }
   .day .ct { font-size: .66rem; color: var(--muted); line-height: 1.3; white-space: nowrap; }
   .day.today::after { content: ""; position: absolute; top: -4px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--olive); border: 2px solid var(--paper); }
   .day.on { background: var(--bar); border-color: var(--bar); color: #fff; }
@@ -580,6 +581,12 @@
   .actions > .btn.ghost { order: 0; }
   .actions > .btn.send { order: 1; }
   @media (max-width: 420px) {
+    html[lang="en"] header.top { flex-wrap: wrap; }
+    html[lang="en"] header.top .brand { flex: 1 1 100%; }
+    html[lang="en"] header.top .sub { display: none; }
+    html[lang="en"] header.top .top-acts { margin-left: auto; }
+    html[lang="en"] .tabs { flex-wrap: wrap; overflow: visible; gap: 4px 12px; }
+    html[lang="en"] .tabs button { font-size: 14px; }
     .actions:has(> .btn.send) > .btn { width: 100%; }
     .sync-row { flex-wrap: wrap; }
     .sync-row .btn { width: 100%; }
@@ -696,7 +703,7 @@ const langBtn = () => `<button class="lang-btn" type="button" data-lang-toggle a
 /** 每一頁最上面都有標頭：點標題回首頁，右邊切換淺色／深色 */
 const slimTop = () => `<header class="top slim"><a class="brand" href="./" data-home aria-label="${t('home')}"><span class="logo">${pomSvg()}</span><div><h1>${t('title')}</h1></div></a><div class="top-acts">${langBtn()}${modeBtn()}</div></header>`;
 const view = html => { $app.innerHTML = (/class="top/.test(html) ? '' : slimTop()) + html; window.scrollTo(0, 0); };
-const loading = () => `<div class="loading" role="status" aria-label="載入中"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
+const loading = () => `<div class="loading" role="status" aria-label="${t('loading')}"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
 const wallUrl = id => `https://liff.line.me/${LIFF_ID}?wall=${encodeURIComponent(id)}`;
 const shareUrl = id => `https://liff.line.me/${LIFF_ID}?share=${encodeURIComponent(id)}`;
 const inClient = () => !DEMO && LIFF_OK && liff.isInClient && liff.isInClient();
@@ -1797,7 +1804,7 @@ const wallShotName = w => `${safeName(w.title)}-${fileDate()}.png`;
 
 /* ================= 個人代禱卡（延續金香壇代禱卡：一週七天、每天一個類別） ================= */
 const WD = ['日', '一', '二', '三', '四', '五', '六'];
-const dayLabel = i => i === 0 ? '主日' : '週' + WD[i];
+const dayLabel = i => t(['daySun', 'dayMon', 'dayTue', 'dayWed', 'dayThu', 'dayFri', 'daySat'][i]);
 const CARD_CATS = ['家人', '親戚', '好友', '同事(學)', '鄰居', '聖徒', '馬路'];
 const CARD_VERSE = { text: '至於我，斷不停止為你們禱告，免得我得罪耶和華…', ref: '撒母耳記上十二章23節' };
 const blankCard = () => ({ days: CARD_CATS.map(cat => ({ cat, names: [] })) });
@@ -1877,53 +1884,53 @@ function renderCard() {
   if (!CARD) { $('panel').innerHTML = loading(); return; }
   const today = new Date().getDay(), sel = CARD_SEL, d = CARD.days[sel];
   const marked = new Set((MARKS[sel] || []).filter(n => d.names.includes(n)));
-  const dayNav = `<nav class="days" role="tablist" aria-label="選擇代禱日">${CARD.days.map((x, i) => `<button role="tab" aria-selected="${i === sel}" class="day ${i === sel ? 'on' : ''} ${i === today ? 'today' : ''}" data-day="${i}"><span class="wd">${i === 0 ? '主日' : WD[i]}</span><span class="ct">${esc(x.cat)}</span></button>`).join('')}</nav>`;
+  const dayNav = `<nav class="days" role="tablist" aria-label="${t('selectPrayerDay')}">${CARD.days.map((x, i) => `<button role="tab" aria-selected="${i === sel}" class="day ${i === sel ? 'on' : ''} ${i === today ? 'today' : ''}" data-day="${i}"><span class="wd">${i18n.language === 'en' ? ['Lord’s Day', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i] : (i === 0 ? '主日' : WD[i])}</span><span class="ct">${esc(x.cat)}</span></button>`).join('')}</nav>`;
   const pend = SYNC_BUSY && PENDING_FROM === 'old' ? `<div class="import-note"><p><b>正在用同步碼接回舊代禱卡的雲端名單…</b></p></div>`
     : PENDING_IMPORT ? `<div class="import-note"><p><b>${PENDING_FROM === 'old' ? '從舊的「金香壇代禱卡」帶來的名單' : PENDING_FROM === 'guest' ? '這支手機上（登入前）的代禱卡名單' : '收到一份代禱卡名單'}</b>（${countList(PENDING_IMPORT)} 個名字），要合併到你的代禱卡嗎？原有的名字不會被刪掉。</p><div class="actions"><button class="btn small send" id="imp-ok">合併</button><button class="btn small ghost" id="imp-no">略過</button></div></div>` : '';
   let body = '';
   if (CARD_MODE === 'edit') {
     const n = CARD_DRAFT.names;
-    body = `<label class="field cat-edit"><span>這一天的類別</span><input id="cat-in" maxlength="8" value="${esc(CARD_DRAFT.cat)}"></label>
-      <div class="grid-wrap">${gridDeco(CARD_SEL)}<div class="grid">${n.map((x, i) => `<input class="cell-in" data-ci="${i}" maxlength="20" value="${esc(x)}" placeholder="名字或暱稱" aria-label="第 ${i + 1} 格">`).join('')}</div></div>
-      <p class="hint">清空格子就是刪除。名字只有你自己看得到，放上代禱牆時才會讓別人看到。</p>
-      <div class="actions"><button class="btn small" id="cell-add">＋ 新增格子</button><button class="btn small send" id="edit-save">儲存並更新</button><button class="btn small ghost" id="edit-cancel">取消</button></div>`;
+    body = `<label class="field cat-edit"><span>${t('category')}</span><input id="cat-in" maxlength="8" value="${esc(CARD_DRAFT.cat)}"></label>
+      <div class="grid-wrap">${gridDeco(CARD_SEL)}<div class="grid">${n.map((x, i) => `<input class="cell-in" data-ci="${i}" maxlength="20" value="${esc(x)}" placeholder="${t('namePlaceholder')}" aria-label="第 ${i + 1} 格">`).join('')}</div></div>
+      <p class="hint">${t('editHint')}</p>
+      <div class="actions"><button class="btn small" id="cell-add">${t('addCells')}</button><button class="btn small send" id="edit-save">${t('saveUpdate')}</button><button class="btn small ghost" id="edit-cancel">取消</button></div>`;
   } else if (CARD_MODE === 'paste') {
     const p = PASTE_PARSED;
-    body = `<div class="paste"><p class="paste-title">貼上名字</p>
+    body = `<div class="paste"><p class="paste-title">${t('pasteNames')}</p>
       <p class="paste-sub">把照片辨識出來的文字或聊天記錄整段貼進來，名字之間用空格、換行或逗號隔開都可以。若文字裡有「主日」「週三」或「家人」「鄰居」等標題，會自動分到對應的那一天。</p>
       ${p ? Object.keys(p).sort().map(k => `<p class="paste-day">${dayLabel(+k)}－${esc(CARD.days[k].cat)}（${p[k].length}）</p><div class="names">${p[k].map(x => `<span class="name"><span>${esc(x)}</span></span>`).join('')}</div>`).join('') : `<textarea class="inp" id="paste-in" placeholder="例如：陳弟兄 王姊妹 小恩">${esc(PASTE_TEXT)}</textarea>`}
       <div class="actions">${p ? `<button class="btn small send" id="paste-add">加入名單</button><button class="btn small ghost" id="paste-back">回去修改</button>` : `<button class="btn small send" id="paste-parse">整理成名字</button><button class="btn small ghost" id="paste-cancel">取消</button>`}</div></div>`;
   } else if (CARD_MODE === 'code') {
     const code = encodeList(CARD);
-    body = `<div class="paste code"><p class="paste-title">名單代碼</p>
+    body = `<div class="paste code"><p class="paste-title">${t('listCode')}</p>
       <p class="paste-sub">和「金香壇代禱卡」的名單代碼互通。把同伴傳來的代碼（GIA1. 開頭）貼在這裡，會合併到你的代禱卡，不會刪掉原有的名字。</p>
       <textarea class="inp" id="code-in" placeholder="GIA1.…"></textarea>
-      <div class="actions"><button class="btn small send" id="code-import">匯入名單</button><button class="btn small" id="code-copy">複製我的名單代碼</button><button class="btn small" id="code-link">複製含名單的連結</button><button class="btn small ghost" id="code-close">收起</button></div>
+      <div class="actions"><button class="btn small send" id="code-import">${t('importList')}</button><button class="btn small" id="code-copy">${t('copyCode')}</button><button class="btn small" id="code-link">${t('copyLink')}</button><button class="btn small ghost" id="code-close">收起</button></div>
       <p class="paste-sub" style="margin-top:14px">以前在「金香壇代禱卡」設過<b>雲端同步碼</b>（20 碼）？輸入後就能把舊的雲端名單接回來。<a href="move.html#w4" target="_blank" rel="noopener">教學</a></p>
-      <div class="sync-row"><input class="inp" id="sync-in" placeholder="例如 ABCD-EFGH-JKLM-NPQR-STUV" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn small send" id="sync-go">接回舊名單</button></div>
+      <div class="sync-row"><input class="inp" id="sync-in" placeholder="例如 ABCD-EFGH-JKLM-NPQR-STUV" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn small send" id="sync-go">${t('restoreList')}</button></div>
       <p class="hint">你的代碼有 ${code.length} 個字，只會複製，不會公開。</p></div>`;
   } else {
     const slots = d.names.slice(); while (slots.length < 12 || slots.length % 2) slots.push('');
     body = `<div class="seeds" aria-hidden="true">${d.names.map(n => `<span class="seed ${marked.has(n) ? 'f' : ''}"></span>`).join('')}</div>
-      <p class="count">${d.names.length ? `已代禱 ${marked.size}／${d.names.length}` : '這一天還沒有名字'}</p>
+      <p class="count">${d.names.length ? `${t('prayed')} ${marked.size}／${d.names.length}` : t('emptyDay')}</p>
       <div class="grid-wrap">${gridDeco(sel)}<div class="grid">${slots.map(n => n ? `<div class="cell ${marked.has(n) ? 'done' : ''}"><button class="mk" data-mark="${esc(n)}" aria-pressed="${marked.has(n)}"><span>${esc(n)}</span>${ON_WALL[n] ? `<span class="wb" title="已放上：${esc(ON_WALL[n].join('、'))}">牆</span>` : ''}</button><button class="lt no-shot" data-letter="${esc(n)}" aria-label="寫信給 ${esc(n)}" title="寫信給 ${esc(n)}">${ICON_LETTER}</button></div>` : `<div class="cell empty-cell" aria-hidden="true"></div>`).join('')}</div></div>
-      ${d.names.length ? `<p class="hint no-shot">點名字標記今天已經為他禱告；點信封寫一封「流通神聖的愛」的信給他，存好後可以傳到他的 LINE。標「牆」的已經放上團體代禱牆。</p>` : `<p class="empty">這一天的名單是空的，點「編輯名單」加入名字。</p>`}
+      ${d.names.length ? `<p class="hint no-shot">${t('prayedHint')}</p>` : `<p class="empty">${t('emptyHelp')}</p>`}
       <div class="no-shot">
       <div class="actions">
-        <button class="btn edit" id="card-edit">編輯名單</button>
-        <button class="btn send" id="card-towall">放上代禱牆</button>
+        <button class="btn edit" id="card-edit">${t('editList')}</button>
+        <button class="btn send" id="card-towall">${t('addToWall')}</button>
       </div>
       ${shareBar('c-bar')}
       <div class="actions tools">
-        <button class="btn code" id="card-paste">貼上名字</button>
-        <button class="btn code" id="card-code">名單代碼</button>
+        <button class="btn code" id="card-paste">${t('pasteNames')}</button>
+        <button class="btn code" id="card-code">${t('listCode')}</button>
       </div>
       </div>`;
   }
   $('panel').innerHTML = `${cardHeroHtml()}${migrateNote()}${pend}${GUEST && !PENDING_IMPORT && !MIGRATING ? guestNote() : ''}${oldHelpNote()}${dayNav}
     <div id="card-shot">
     <section class="pcard">
-      <div class="head"><h2><span class="wd">${dayLabel(sel)}</span><span class="dash">－</span>${esc(d.cat)}</h2>${sel === today ? '<span class="tag">今天</span>' : ''}</div>
+      <div class="head"><h2><span class="wd">${dayLabel(sel)}</span><span class="dash">－</span>${esc(d.cat)}</h2>${sel === today ? `<span class="tag">${t('today')}</span>` : ''}</div>
       ${body}
     </section>
     ${ornament()}

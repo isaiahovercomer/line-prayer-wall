@@ -20,3 +20,12 @@ test('language selection persists and changes translations', () => {
   assert.equal(i18n.t('cancel'), 'Cancel');
   assert.equal(createI18n({ storage, language: 'zh-TW' }).language, 'en');
 });
+
+test('prayer card controls have translations in both languages', () => {
+  const i18n = createI18n({ language: 'en-US' });
+  assert.equal(i18n.t('editList'), 'Edit list');
+  assert.equal(i18n.t('addToWall'), 'Add to prayer wall');
+  assert.equal(i18n.t('namePlaceholder'), 'Name or nickname');
+  i18n.setLanguage('zh');
+  assert.equal(i18n.t('editList'), '編輯名單');
+});
