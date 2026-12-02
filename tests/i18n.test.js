@@ -29,3 +29,11 @@ test('prayer card controls have translations in both languages', () => {
   i18n.setLanguage('zh');
   assert.equal(i18n.t('editList'), '編輯名單');
 });
+
+test('known backend messages are translated without altering unknown data', () => {
+  const i18n = createI18n({ language: 'en-US' });
+  assert.equal(i18n.translateBackend('找不到這面代禱牆，可能已經被刪除'), 'This prayer wall was not found. It may have been deleted.');
+  assert.equal(i18n.translateBackend('unrecognized error'), 'unrecognized error');
+  i18n.setLanguage('zh');
+  assert.equal(i18n.translateBackend('名字不能空白'), '名字不能空白');
+});
