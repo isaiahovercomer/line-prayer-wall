@@ -4,8 +4,8 @@ from playwright.sync_api import sync_playwright
 
 BASE = 'http://127.0.0.1:18767/'
 CATS_EN = ['Family', 'Relatives', 'Friends', 'Colleagues/Classmates', 'Neighbors', 'Saints', 'Street contacts']
-VERSE_EN = 'Moreover as for me, far be it from me that I should sin against Jehovah in ceasing to pray for you'
-REF_EN = '1 Samuel 12:23'
+VERSE_EN = 'Moreover as for me, far be it from me that I would sin against Jehovah by ceasing to pray for you, but I will instruct you in the good and right way.'
+REF_EN = '1 Sam. 12:23'
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
