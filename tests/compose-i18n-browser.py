@@ -11,4 +11,6 @@ with sync_playwright() as p:
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.locator('[data-lang-toggle]').click()
     assert page.locator('#w-title').get_attribute('placeholder') == '例如：小區福音代禱牆'
+    assert page.locator('[data-tab=new]').inner_text().strip() == '＋ 建立'
+    assert page.locator('#send').inner_text().strip() == '建立並傳到 LINE 群組'
     browser.close()

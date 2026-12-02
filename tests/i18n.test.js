@@ -37,3 +37,9 @@ test('known backend messages are translated without altering unknown data', () =
   i18n.setLanguage('zh');
   assert.equal(i18n.translateBackend('名字不能空白'), '名字不能空白');
 });
+
+test('dynamic backend error prefixes and limits are translated', () => {
+  const i18n = createI18n({ language: 'en-US' });
+  assert.equal(i18n.translateBackend('一次最多填 30 位，請分次送出'), 'Enter at most 30 names at a time.');
+  assert.equal(i18n.translateBackend('LINE 登入失敗：denied'), 'LINE sign-in failed: denied');
+});

@@ -7,4 +7,8 @@ with sync_playwright() as p:
     assert page.locator('.subbar h1').inner_text() == 'Administration'
     assert page.locator('#a-q').get_attribute('placeholder') == 'Search prayer wall name or creator'
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.locator('#a-q').fill('test')
+    page.locator('[data-lang-toggle]').click()
+    assert page.locator('.subbar h1').inner_text() == '總管理後台'
+    assert page.locator('#a-q').input_value() == 'test'
     browser.close()

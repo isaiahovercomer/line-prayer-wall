@@ -617,10 +617,10 @@
 <script src="i18n.js"></script>
 <script>
 const i18n = PrayerI18n.createI18n({ storage: localStorage, language: navigator.language });
-const t = key => i18n.t(key);
+const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.15.1';
+const APP_VERSION = '1.16.0';
 const APP_DATE = '2026/12/02';
 function updateVersionLabel() { document.documentElement.style.setProperty('--app-ver', JSON.stringify(`${t('title')} v${APP_VERSION} (${APP_DATE})`)); }
 updateVersionLabel();
@@ -704,7 +704,36 @@ document.addEventListener('click', e => {
   updateVersionLabel();
   if (document.querySelector('.install-steps, #do-install')) document.title = t('install') + ' — ' + t('title');
   else if (document.title === PrayerI18n.I18N.zh.title || document.title === PrayerI18n.I18N.en.title) document.title = t('title');
-  if (document.getElementById('panel') && typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB === 'card' && CARD_MODE === 'edit') { readDraft(); render(); }
+  if (document.getElementById('panel') && typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB === 'new') {
+    const bulk = $('bulk'), bulkValue = bulk ? bulk.value : '', bulkOpen = $('bulk-box') && !$('bulk-box').hidden;
+    const focused = document.activeElement && document.activeElement.id, start = document.activeElement && document.activeElement.selectionStart;
+    render();
+    if ($('bulk')) { $('bulk').value = bulkValue; $('bulk-box').hidden = !bulkOpen; }
+    if (focused && $(focused)) { $(focused).focus(); if (typeof start === 'number' && $(focused).setSelectionRange) $(focused).setSelectionRange(start, start); }
+  } else if (typeof ROUTE !== 'undefined' && ROUTE.view === 'edit' && editDraft) {
+    const bulk = $('bulk') ? $('bulk').value : '', bulkOpen = $('bulk-box') && !$('bulk-box').hidden;
+    renderEdit(ROUTE.id, true);
+    if ($('bulk')) { $('bulk').value = bulk; $('bulk-box').hidden = !bulkOpen; }
+  } else if (typeof ROUTE !== 'undefined' && ROUTE.view === 'detail' && $('d-manage')) {
+    const wall = WALLS.find(w => w.id === ROUTE.id);
+    const name = $('me-name') ? $('me-name').value : '', group = $('me-group') ? $('me-group').value : '';
+    if (wall) { drawDetail(wall); if ($('me-name')) $('me-name').value = name; if ($('me-group')) $('me-group').value = group; }
+  } else if (typeof ROUTE !== 'undefined' && ROUTE.view === 'admin' && ADMIN) {
+    const secret = $('a-secret') ? $('a-secret').value : '';
+    drawAdmin(); if ($('a-secret')) $('a-secret').value = secret;
+  } else if (typeof ROUTE !== 'undefined' && ROUTE.view === 'mine') renderMine();
+  else if (typeof ROUTE !== 'undefined' && ROUTE.view === 'towall' && $('back')) renderToWall();
+  else if ($('names') && WALL) {
+    const group = $('new-group-name') ? $('new-group-name').value : '', groupOpen = $('new-group') && !$('new-group').hidden;
+    keepTyped(drawWall);
+    if ($('new-group-name')) { $('new-group-name').value = group; $('new-group').hidden = !groupOpen; }
+  } else if (document.querySelector('.invite') && CURRENT_INVITE) drawInvite(CURRENT_INVITE);
+  else if (document.getElementById('panel') && typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB === 'card' && CARD_MODE === 'edit') { readDraft(); render(); }
+  else if (document.getElementById('panel') && typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB === 'card' && CARD_MODE !== 'view') {
+    const fields = [...document.querySelectorAll('#panel input[id], #panel textarea[id]')].map(el => [el.id, el.value]);
+    if ($('paste-in')) PASTE_TEXT = $('paste-in').value;
+    render(); fields.forEach(([id, value]) => { if ($(id)) $(id).value = value; });
+  }
   else if (document.getElementById('panel') && typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB !== 'new' && CARD_MODE === 'view') render();
   // A full render can discard unsaved inputs. Translate existing marked nodes in place.
   document.querySelectorAll('[data-lang-toggle]').forEach(b => b.setAttribute('aria-label', t('language')));
@@ -726,7 +755,7 @@ const loadLiffSdk = () => new Promise((res, rej) => {
   if (window.liff) return res();
   const s = $('liff-sdk') || document.head.appendChild(Object.assign(document.createElement('script'), { src: 'https://static.line-scdn.net/liff/edge/2/sdk.js' }));
   s.addEventListener('load', () => res(), { once: true });
-  s.addEventListener('error', () => rej(new Error('LINE 元件載入失敗，請檢查網路後重新開啟')), { once: true });
+  s.addEventListener('error', () => rej(new Error(t('sdkError'))), { once: true });
   if (window.liff) res();
 });
 const LIFF_READY = DEMO ? Promise.resolve() : loadLiffSdk().then(() => liff.init({ liffId: LIFF_ID })).then(() => { LIFF_OK = true; onLiffReady(); });
@@ -1000,7 +1029,7 @@ async function api(action, data = {}) {
   if (DEMO) return demoApi(action, data);
   const body = { action, ...data };
   const s = action === 'session' ? null : getSession();
-  if (GUEST) { if (action !== 'claimOld') { loginNow(TAB); throw new Error('這個功能需要登入 LINE'); } }
+  if (GUEST) { if (action !== 'claimOld') { loginNow(TAB); throw new Error(t('loginRequired')); } }
   else if (s) body.session = s.token; else { await LIFF_READY; body.idToken = liff.getIDToken(); }
   const r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
   const j = await r.json();
@@ -1010,9 +1039,9 @@ async function api(action, data = {}) {
     if (j.error === 'SESSION_EXPIRED') {
       setSession(null); await LIFF_READY;
       if (liff.isLoggedIn()) return api(action, data);
-      doLogin(); throw new Error('登入已過期，正在重新登入');
+      doLogin(); throw new Error(t('loginExpired'));
     }
-    if (j.error === 'TOKEN_EXPIRED') { await LIFF_READY; liff.logout(); doLogin(); throw new Error('登入已過期，正在重新登入'); }
+    if (j.error === 'TOKEN_EXPIRED') { await LIFF_READY; liff.logout(); doLogin(); throw new Error(t('loginExpired')); }
     throw new Error(i18n.translateBackend(j.error));
   }
   return j;
@@ -1047,7 +1076,7 @@ async function main() {
       // LINE 帶著 liff.state 時，liff.init 會自己轉到真正的網址；先等一下，不要同時又去登入
       if (PARAMS.has('liff.state') && !liff.isInClient() && !/^\/?$/.test(PARAMS.get('liff.state') || '')) { await new Promise(r => setTimeout(r, 2500)); }
       if (!liff.isLoggedIn() && !getSession()) {
-        if (PARAMS.has('code') || PARAMS.has('error')) return loginFailed('', PARAMS.get('error_description') || 'LIFF 登入回來沒有接上');   // 剛從 LINE 登入回來卻沒登入成功：不要再自動重登（會一直繞圈）
+        if (PARAMS.has('code') || PARAMS.has('error')) return loginFailed('', PARAMS.get('error_description') || t('loginCallback'));   // 剛從 LINE 登入回來卻沒登入成功：不要再自動重登（會一直繞圈）
         doLogin(); return;
       }
       if (liff.isLoggedIn() && !getSession()) {
@@ -1065,7 +1094,7 @@ async function main() {
     else if (wallId) await wallFlow(wallId);
     else await platformFlow();
   } catch (e) {
-    view(`<section class="solo"><div class="msg-card"><div style="font-size:34px">🙏</div><h1>無法開啟</h1><p>${esc(e.message)}</p><p class="muted small">請關閉後從 LINE 重新開啟一次。</p></div></section>`);
+    view(`<section class="solo"><div class="msg-card"><div style="font-size:34px">🙏</div><h1>${t('cannotOpen')}</h1><p>${esc(e.message)}</p><p class="muted small">${t('reopenLine')}</p></div></section>`);
   }
 }
 
@@ -1077,7 +1106,7 @@ const GUEST_KEY = 'pw.guest.card';
 const guestCard = () => { try { const c = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null'); return c && c.days && c.days.length === 7 ? c : null; } catch (e) { return null; } };
 const blankCardLocal = () => ({ days: ['家人', '親戚', '好友', '同事(學)', '鄰居', '聖徒', '馬路'].map(cat => ({ cat, names: [] })) });
 async function loginNow(tab) {
-  toast('正在前往 LINE 登入…');
+  toast(t('goLine'));
   if (!WEB_LOGIN) await loadLoginConfig();
   try { sessionStorage.removeItem('pw.logintry'); } catch (e) {}   // 使用者自己按的：重新計算
   LOGGING_IN = false;
@@ -1254,7 +1283,7 @@ function guestLocked(what) {
 function bindLogin() { document.querySelectorAll('[data-login]').forEach(b => b.onclick = () => loginNow(TAB)); }
 async function guestFlow() {
   resetTheme();
-  ME = { userId: '', displayName: '這支手機', isAdmin: false, guest: true }; WALLS = []; JOINED = []; ON_WALL = {};
+  ME = { userId: '', displayName: t('phoneDisplay'), isAdmin: false, guest: true }; WALLS = []; JOINED = []; ON_WALL = {};
   CARD = guestCard() || blankCardLocal();
   TAB = 'card';
   const move = getMove();
@@ -1267,15 +1296,15 @@ function moveLanding() {
   const m = getMove(), d = m && m.n ? decodeList('#n=' + m.n) : null, cnt = d ? countList(d) : 0;
   view(`<section class="solo"><div class="msg-card move-card">
     <div class="move-pom">${pomSvg()}</div>
-    <h1>金香壇代禱卡搬家了</h1>
-    <p class="big">${cnt ? `在這支手機找到舊代禱卡的 <b>${cnt} 個名字</b>${m.s ? '，<br>雲端的名單也會一起接回' : ''}。` : m && m.s ? '找到舊代禱卡的雲端名單。' : ''}<br>請按下面的按鈕，把名單搬過來。</p>
-    <button class="btn send huge" id="mv-sync">同步代禱名單</button>
-    <p class="muted small" style="margin-top:14px">會請你用 LINE 確認登入一次（可能會跳到 LINE 再自動回來）。之後名單就跟著你的 LINE，換手機也不會不見。</p>
-    ${MOBILE_EXT && !STANDALONE ? `<a class="btn ghost" id="mv-sync-line" href="${esc(liffOpenUrl())}" style="margin-top:10px">改在 LINE 裡打開</a>` : ''}
-    <button class="link small" id="mv-skip" style="margin-top:18px">先不要登入，只在這支手機使用</button>
+    <h1>${t('moveLandingTitle')}</h1>
+    <p class="big">${cnt ? `${t('foundOnPhone')} <b>${cnt} ${t('namesCount')}</b>${m.s ? t('moveCloudAlso') : ''}。` : m && m.s ? t('moveFoundCloud') : ''}<br>${t('moveClick')}</p>
+    <button class="btn send huge" id="mv-sync">${t('syncButton')}</button>
+    <p class="muted small" style="margin-top:14px">${t('moveLoginInfo')}</p>
+    ${MOBILE_EXT && !STANDALONE ? `<a class="btn ghost" id="mv-sync-line" href="${esc(liffOpenUrl())}" style="margin-top:10px">${t('openLine')}</a>` : ''}
+    <button class="link small" id="mv-skip" style="margin-top:18px">${t('usePhoneOnly')}</button>
     <p class="small" style="margin-top:10px"><a href="move.html" target="_blank" rel="noopener">${t('illustratedGuide')}</a></p>
   </div></section>`);
-  $('mv-sync').onclick = () => { $('mv-sync').disabled = true; $('mv-sync').textContent = '正在前往 LINE…'; loginNow('card'); };
+  $('mv-sync').onclick = () => { $('mv-sync').disabled = true; $('mv-sync').textContent = t('moveOpening'); loginNow('card'); };
   $('mv-skip').onclick = () => guestFlow();
 }
 
@@ -1297,7 +1326,9 @@ async function wallFlow(id) {
 
 /* ================= 邀請：還沒加入的人只看到名稱、經文和各排人數 ================= */
 const gcount = g => g.count !== undefined ? g.count : g.names.length;
+let CURRENT_INVITE = null;
 function drawInvite(w) {
+  CURRENT_INVITE = w;
   applyTheme(w);
   document.title = w.title;
   view(`
@@ -1307,7 +1338,7 @@ function drawInvite(w) {
       <h2>${t('invitation')}</h2>
       <p>${esc(w.creator || t('creator'))} ${t('invitationText')}</p>
       <div class="inv-groups">${w.list.map(g => `<span>${esc(g.name)}<em>${gcount(g)}</em></span>`).join('')}</div>
-      <p class="hint">${t('invitePrivacy')}${w.memberCount ? `已經有 ${w.memberCount} 人加入。` : ''}</p>
+      <p class="hint">${t('invitePrivacy')}${w.memberCount ? t('memberJoined', { n: w.memberCount }) : ''}</p>
       <button class="btn send" id="join">${ICON_SEND}${t('joinButton')}</button>
     </section>
     ${w.verse ? ornament() : ''}${verseHtml(w)}
@@ -1379,7 +1410,7 @@ function verseHtml(w) {
 
 function listHtml(w, removable) {
   return w.list.map(g => g.names.length ? `<section class="wall-group">
-      <h3><span>${esc(g.name)}</span><small>${g.names.length} 位</small></h3>
+      <h3><span>${esc(g.name)}</span><small>${g.names.length} ${t('peopleUnit')}</small></h3>
       <div class="names">${g.names.map(n => {
         const lt = `<button type="button" class="lt no-shot" data-letter="${esc(n.name)}" aria-label="${t('writeTo')} ${esc(n.name)}" title="${t('writeTo')} ${esc(n.name)}">${ICON_LETTER}</button>`;
         return removable(n)
@@ -1393,7 +1424,7 @@ function listHtml(w, removable) {
 function bindLetters(scope, wallId) {
   (scope || document).querySelectorAll('[data-letter]').forEach(b => b.onclick = e => {
     e.stopPropagation();
-    if (DEMO) return toast(`預覽模式：正式版會打開寫給「${b.dataset.letter}」的信紙${wallId ? '，寫完可以回到這面代禱牆' : ''}`);
+    if (DEMO) return toast(t('letterDemo', { name: b.dataset.letter }));
     location.href = letterUrl(b.dataset.letter, wallId);
   });
 }
@@ -1451,7 +1482,7 @@ function drawWall() {
     <section class="card" aria-labelledby="list-h"><span class="card-deco" aria-hidden="true">${SPRIG_SVG}</span>
       <h2 id="list-h"><span data-i18n="groupLists">${t('groupLists')}</span> <small>${t('wallCount')} ${w.total}</small></h2>
       <div id="wall-list">${listHtml(w, n => n.mine || w.canManage)}</div>
-      ${mineCount || w.canManage ? `<p class="hint" style="margin-top:12px">${w.canManage ? '你是這面代禱牆的建立者，每個名字旁都有 ×，可以刪除。' : '你填的名字旁邊有 ×，可以自己刪除。'}</p>` : ''}
+      ${mineCount || w.canManage ? `<p class="hint" style="margin-top:12px">${w.canManage ? t('managerRemoveHint') : t('ownRemoveHint')}</p>` : ''}
       <button class="btn share" style="margin-top:14px" id="repost">${ICON_SEND}<span data-i18n="postWall">${t('postWall')}</span></button>
       ${shareBar('w-bar')}
     </section>
@@ -1475,10 +1506,10 @@ function drawWall() {
     $('add-group').onclick = () => { $('new-group').hidden = false; $('new-group-name').focus(); };
     const addG = () => {
       const name = $('new-group-name').value.replace(/\s+/g, ' ').trim().slice(0, 20);
-      if (!name) return toast('請輸入排的名稱');
+      if (!name) return toast(t('enterGroupFirst'));
       if (!w.list.some(g => g.name === name)) w.list.push({ name, names: [] });
       PICK = name; keepTyped(drawWall);
-      toast(`已選擇「${name}」，填好名字送出後就會加入`);
+      toast(t('groupSelected', { name }));
     };
     $('new-group-ok').onclick = addG;
     $('new-group-name').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addG(); } };
@@ -1490,8 +1521,8 @@ function drawWall() {
   $('fwd').onclick = () => share(w);
   bindShareBar('w-bar', { text: () => textList(w), shot: () => wallShot(w), name: () => wallShotName(w), line: () => share(w) });
   $('mycard').onclick = () => { location.href = `${location.pathname}?tab=card${DEMO ? '&demo' : ''}`; };
-  if ($('leave')) $('leave').onclick = () => armThen($('leave'), '確定退出？再按一次', async () => {
-    try { await api('leaveWall', { wallId: w.id }); try { localStorage.removeItem('pw.c.wall.' + w.id); } catch (e) {} toast('已退出'); setTimeout(() => location.reload(), 600); } catch (e) { toast(e.message); }
+  if ($('leave')) $('leave').onclick = () => armThen($('leave'), t('leaveConfirm'), async () => {
+    try { await api('leaveWall', { wallId: w.id }); try { localStorage.removeItem('pw.c.wall.' + w.id); } catch (e) {} toast(t('leftWall')); setTimeout(() => location.reload(), 600); } catch (e) { toast(e.message); }
   });
   if ($('tocard')) {
     $('tocard').onchange = e => { $('card-day').hidden = !e.target.checked; try { localStorage.setItem('pw.tocard', e.target.checked ? '1' : '0'); } catch (x) {} };
@@ -1527,12 +1558,12 @@ async function submitNames() {
     const g = WALL.list.find(x => x.name === r.group);
     if (g) g.names.filter(n => r.added.includes(n.name)).forEach(n => FRESH.add(n.id));
     SCROLL_KEEP = 0; drawWall();
-    const say = r.added.length ? `已為${r.group}加入 ${r.added.length} 位${r.skipped.length ? `（${r.skipped.join('、')} 已經在名單上）` : ''}` : `${r.skipped.join('、')} 已經在名單上了`;
-    toast(say + (r.cardAdded && r.cardAdded.added.length ? `，也放進你代禱卡的「${r.cardAdded.cat}」` : ''));
-    if (auto && r.added.length) await postWall(WALL, `${r.group} 加入了 ${r.added.length} 位`);
+    const say = (r.added.length ? t('namesAdded', { group: r.group, n: r.added.length }) : '') + (r.skipped.length ? ' ' + t('alreadyInList', { names: r.skipped.join(', ') }) : '');
+    toast(say + (r.cardAdded && r.cardAdded.added.length ? t('alsoAddedCard', { cat: r.cardAdded.cat }) : ''));
+    if (auto && r.added.length) await postWall(WALL, t('namesAdded', { group: r.group, n: r.added.length }));
     const list = $('list-h'); if (list) setTimeout(() => list.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
   } catch (e) {
-    toast(e.message); btn.disabled = false; btn.innerHTML = `${ICON_SEND}送出代禱名單`;
+    toast(e.message); btn.disabled = false; btn.innerHTML = `${ICON_SEND}${t('submitNames')}`;
   }
 }
 
@@ -1540,38 +1571,38 @@ async function submitNames() {
 async function postWall(w, news) {
   const note = $('posted');
   const say = (t, warn) => { if (note) { note.hidden = false; note.textContent = t; note.classList.toggle('warn', !!warn); } else toast(t); };
-  if (DEMO) { say('預覽模式：正式版會在群組貼出最新的代禱牆圖卡'); return true; }
+  if (DEMO) { say(t('postDemo')); return true; }
   await LIFF_READY.catch(() => {});
-  if (!canPost()) { say('要從群組裡的圖卡打開，才能貼回聊天室。也可以用「轉傳給其他群組或朋友」。', true); return false; }
+  if (!canPost()) { say(t('postUnavailableLong'), true); return false; }
   try {
     if (liff.permission) {
       const p = await liff.permission.query('chat_message.write').catch(() => null);
       if (p && p.state === 'prompt') await liff.permission.requestAll().catch(() => {});
     }
     await liff.sendMessages([buildWallFlex(w, news)]);
-    say('已把最新的代禱牆貼到聊天室');
+    say(t('postedSuccess'));
     return true;
   } catch (e) {
-    say(`沒有貼到聊天室（${e.code ? e.code + '：' : ''}${e.message}）。名單已經送出。`, true);
+    say(t('postFailed', { error: (e.code ? e.code + ': ' : '') + e.message }), true);
     return false;
   }
 }
 
 /* ================= 轉傳 ================= */
 async function share(w) {
-  if (DEMO) { toast('預覽模式：正式版會在這裡跳出群組選單'); return false; }
+  if (DEMO) { toast(t('shareDemo')); return false; }
   try { await LIFF_READY; } catch (e) { toast(e.message); return false; }
   if (!liff.isLoggedIn()) {
     // 傳到群組要用 LINE 的選單（LIFF）：LINE 內建瀏覽器或用網頁登入時沒有，改複製連結
     if (IN_LINE_APP || getSession()) { shareSheet(w); return false; }
-    toast('發送到群組前需要登入 LINE 一次'); setTimeout(() => { LOGGING_IN = true; liff.login({ redirectUri: cleanHref() }); }, 600); return false;
+    toast(t('shareLogin')); setTimeout(() => { LOGGING_IN = true; liff.login({ redirectUri: cleanHref() }); }, 600); return false;
   }
-  if (!liff.isApiAvailable('shareTargetPicker')) { toast('無法開啟群組選單，請確認 LIFF 已開啟 Share target picker'); return false; }
+  if (!liff.isApiAvailable('shareTargetPicker')) { toast(t('shareUnavailable')); return false; }
   try {
     const res = await liff.shareTargetPicker([buildWallFlex(w)], { isMultiple: true });
-    toast(res ? '已發送' : '已取消發送');
+    toast(res ? t('sent') : t('sendCancelled'));
     return !!res;
-  } catch (e) { toast('發送失敗：' + e.message); return false; }
+  } catch (e) { toast(t('sendFailed') + e.message); return false; }
 }
 
 /* ---------- 轉傳代禱牆：邀請文字（標題＋簡短說明＋連結）與傳圖卡的選單 ---------- */
@@ -1579,24 +1610,24 @@ const wallLink = w => `https://liff.line.me/${LIFF_ID}?wall=${encodeURIComponent
 /** 傳到 LINE 的邀請文字：不含名單（代禱牆只有加入的人看得到） */
 function inviteText(w) {
   const desc = String(w.desc || '').replace(/\s+/g, ' ').trim();
-  const short = desc ? (desc.length > 60 ? desc.slice(0, 58) + '…' : desc) : `邀請你一起為${w.groups && w.groups.length ? '各排' : '我們'}的福音朋友代禱：按下面的連結加入代禱牆，${w.open ? '填上你們排的名單，' : ''}一起同心禱告。`;
-  return [`🙏 ${w.tag ? `【${w.tag}】` : ''}${w.title}`, short, `👉 加入代禱牆：${wallLink(w)}`].filter(Boolean).join('\n');
+  const short = desc ? (desc.length > 60 ? desc.slice(0, 58) + '…' : desc) : t('inviteFull', { group: t(w.groups && w.groups.length ? 'inviteGroup' : 'inviteUs'), fill: w.open ? t('inviteFill') : '' });
+  return [`🙏 ${w.tag ? `【${w.tag}】` : ''}${w.title}`, short, `👉 ${t('inviteLink')}: ${wallLink(w)}`].filter(Boolean).join('\n');
 }
 const lineShareUrl = text => 'https://line.me/R/share?text=' + encodeURIComponent(text);
 /** 不在 LINE 的 LIFF 視窗裡（不能直接跳出群組選單）時的轉傳選單 */
 function shareSheet(w) {
   const old = document.querySelector('.share-sheet'); if (old) old.remove();
   const el = document.createElement('div'); el.className = 'save-sheet share-sheet';
-  el.innerHTML = `<div class="ss-panel" role="dialog" aria-label="轉傳代禱牆">
-    <p class="ss-tip"><b>轉傳「${esc(w.title)}」</b></p>
-    <a class="btn send" href="${esc(`https://liff.line.me/${LIFF_ID}?share=${encodeURIComponent(w.id)}&pwl=1`)}">${ICON_SEND}傳代禱牆圖卡到群組或朋友</a>
-    <p class="ss-tip muted small" style="margin-top:-4px">會打開 LINE，選好群組或朋友就送出圖卡。</p>
-    <a class="btn" href="${esc(lineShareUrl(inviteText(w)))}">傳邀請文字到 LINE</a>
-    <button class="btn" data-ss="copy">複製邀請文字</button>
+  el.innerHTML = `<div class="ss-panel" role="dialog" aria-label="${t('shareDialog')}">
+    <p class="ss-tip"><b>${t('shareDialog')}: ${esc(w.title)}</b></p>
+    <a class="btn send" href="${esc(`https://liff.line.me/${LIFF_ID}?share=${encodeURIComponent(w.id)}&pwl=1`)}">${ICON_SEND}${t('sendCard')}</a>
+    <p class="ss-tip muted small" style="margin-top:-4px">${t('shareHint')}</p>
+    <a class="btn" href="${esc(lineShareUrl(inviteText(w)))}">${t('sendInvite')}</a>
+    <button class="btn" data-ss="copy">${t('copyInvite')}</button>
     <pre class="ss-preview">${esc(inviteText(w))}</pre>
     <div class="ss-btns"><button class="btn ghost small" data-ss="close">${t('closeDialog')}</button></div></div>`;
   el.onclick = e => { if (e.target === el || e.target.closest('[data-ss=close]')) el.remove(); };
-  el.querySelector('[data-ss=copy]').onclick = () => copyText(inviteText(w), '已複製邀請文字，可以貼到 LINE 群組');
+  el.querySelector('[data-ss=copy]').onclick = () => copyText(inviteText(w), t('inviteCopied'));
   document.body.appendChild(el);
 }
 
@@ -1606,9 +1637,9 @@ async function forwardFlow(id) {
   applyTheme(wall);
   view(`<section class="solo">
     <div class="pv-panel">${cardHtml(wall)}</div>
-    <p class="muted" style="text-align:center">把這面代禱牆轉傳給其他群組或朋友，可以一次勾選好幾個。</p>
-    <button class="btn line" id="go">${ICON_SEND}選擇群組或朋友</button>
-    <button class="btn ghost" style="margin-top:10px" id="open">打開代禱牆</button>
+    <p class="muted" style="text-align:center">${t('forwardHint')}</p>
+    <button class="btn line" id="go">${ICON_SEND}${t('selectRecipients')}</button>
+    <button class="btn ghost" style="margin-top:10px" id="open">${t('openWall')}</button>
   </section>`);
   $('go').onclick = async () => { if (await share(wall) && inClient()) liff.closeWindow(); };
   $('open').onclick = () => { location.href = `${location.pathname}?wall=${encodeURIComponent(id)}`; };
@@ -1634,12 +1665,12 @@ function buildWallFlex(w, news, opt = {}) {
   const groupBox = g => ({ type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', borderColor: C.rule, borderWidth: '1px', cornerRadius: 'lg', paddingAll: '10px', paddingStart: '12px', contents: [
     seedDot(t),
     { type: 'text', text: g.name, weight: 'bold', size: 'sm', color: t.g2, flex: 1, wrap: true },
-    pill(`${gcount(g)} 位`, t) ] });
+    pill(`${gcount(g)} ${i18n.t('peopleUnit')}`, t) ] });
   const list = shown.map(groupBox);
-  if (filled.length > shown.length) list.push({ type: 'text', text: `…還有 ${filled.length - shown.length} 個排`, size: 'xs', color: C.muted, wrap: true, margin: 'sm' });
-  if (empty.length) list.push({ type: 'text', text: `還沒有名單：${empty.map(g => g.name).join('、')}`.slice(0, 300), size: 'xs', color: C.muted, wrap: true, margin: 'sm' });
-  if (!list.length) list.push({ type: 'text', text: '還沒有人填寫，第一位來為福音朋友代禱吧！', size: 'sm', color: C.muted, wrap: true, align: 'center' });
-  list.push({ type: 'text', text: '名單只給加入的人看。', size: 'xxs', color: C.muted, wrap: true, margin: 'md', align: 'center' });
+  if (filled.length > shown.length) list.push({ type: 'text', text: i18n.t('groupMore', { n: filled.length - shown.length }), size: 'xs', color: C.muted, wrap: true, margin: 'sm' });
+  if (empty.length) list.push({ type: 'text', text: `${i18n.t('noGroupNames')}${empty.map(g => g.name).join('、')}`.slice(0, 300), size: 'xs', color: C.muted, wrap: true, margin: 'sm' });
+  if (!list.length) list.push({ type: 'text', text: i18n.t('noEntries'), size: 'sm', color: C.muted, wrap: true, align: 'center' });
+  list.push({ type: 'text', text: i18n.t('privateList'), size: 'xxs', color: C.muted, wrap: true, margin: 'md', align: 'center' });
 
   const head = [];
   if (w.tag) head.push({ type: 'box', layout: 'horizontal', contents: [{ type: 'box', layout: 'vertical', flex: 0, borderColor: t.bar, borderWidth: '1px', cornerRadius: 'xxl', paddingStart: '9px', paddingEnd: '9px',
@@ -1647,11 +1678,11 @@ function buildWallFlex(w, news, opt = {}) {
   head.push({ type: 'text', text: w.title, color: t.g2, weight: 'bold', size: 'xxl', wrap: true, margin: 'sm' });
   if (w.verse) head.push({ type: 'text', text: w.verse, color: C.muted, size: 'xs', wrap: true, margin: 'sm' });
   head.push({ type: 'box', layout: 'horizontal', margin: 'lg', borderColor: C.line, borderWidth: '1px', cornerRadius: 'lg', contents: [
-    statBox(w.total, '位福音朋友', t), { type: 'separator', color: C.line }, statBox(w.filled, '個排已填', t), { type: 'separator', color: C.line }, statBox(w.unfilled, '個排未填', t)] });
+    statBox(w.total, i18n.t('friends'), t), { type: 'separator', color: C.line }, statBox(w.filled, i18n.t('groupsFilled'), t), { type: 'separator', color: C.line }, statBox(w.unfilled, i18n.t('groupsEmpty'), t)] });
 
   const flex = {
     type: 'flex',
-    altText: `🙏 ${w.title}：${news ? news + '，' : ''}共 ${w.total} 位福音朋友，${w.filled} 個排已填`.slice(0, 400),
+    altText: `🙏 ${w.title}: ${news ? news + ', ' : ''}${w.total} ${i18n.t('friends')}, ${w.filled} ${i18n.t('groupsFilled')}`.slice(0, 400),
     contents: {
       type: 'bubble', size: 'mega',
       styles: { body: { backgroundColor: C.sheet }, footer: { backgroundColor: C.sheet } },
@@ -1660,10 +1691,10 @@ function buildWallFlex(w, news, opt = {}) {
         { type: 'box', layout: 'vertical', contents: head },
         { type: 'box', layout: 'vertical', spacing: 'sm', margin: 'lg', contents: list } ] },
       footer: { type: 'box', layout: 'vertical', paddingAll: '14px', paddingTop: '0px', paddingBottom: '6px', contents: [
-        { type: 'button', style: 'primary', color: t.bar, height: 'sm', action: { type: 'uri', label: w.open === false ? '打開代禱牆' : '🙏 加入代禱牆・一起代禱', uri: wallUrl(w.id) } },
+        { type: 'button', style: 'primary', color: t.bar, height: 'sm', action: { type: 'uri', label: w.open === false ? i18n.t('openWall') : i18n.t('joinButton'), uri: wallUrl(w.id) } },
         { type: 'box', layout: 'horizontal', margin: 'sm', contents: [
-          { type: 'button', style: 'link', height: 'sm', color: t.bar, flex: 1, action: { type: 'uri', label: '我的代禱卡', uri: `https://liff.line.me/${LIFF_ID}?tab=card` } },
-          { type: 'button', style: 'link', height: 'sm', color: C.muted, flex: 1, action: { type: 'uri', label: '轉傳', uri: shareUrl(w.id) } } ] } ] },
+          { type: 'button', style: 'link', height: 'sm', color: t.bar, flex: 1, action: { type: 'uri', label: i18n.t('card'), uri: `https://liff.line.me/${LIFF_ID}?tab=card` } },
+          { type: 'button', style: 'link', height: 'sm', color: C.muted, flex: 1, action: { type: 'uri', label: i18n.t('forward'), uri: shareUrl(w.id) } } ] } ] },
     },
   };
   if (byteLen(flex) <= FLEX_LIMIT) return flex;
@@ -1683,12 +1714,12 @@ function cardHtml(w, poster) {
     <div class="h">${w.tag ? `<span class="tg">${esc(w.tag)}</span>` : ''}<div class="ti">${esc(w.title || t('wallName'))}</div>${w.verse ? `<div class="vs">${esc(w.verse)}</div>` : ''}
       <div class="st"><div><b>${w.total}</b><span>${t('friends')}</span></div><div><b>${w.filled}</b><span>${t('groupsFilled')}</span></div><div><b>${w.unfilled}</b><span>${t('groupsEmpty')}</span></div></div></div>
     <div class="b">
-      ${filled.map(g => `<div class="g"><div class="r"><i></i><span>${esc(g.name)}</span><em>${gcount(g)} 位</em></div>${poster ? `<p>${g.names.map(n => esc(n.name)).join(' · ')}</p>` : ''}</div>`).join('')}
+      ${filled.map(g => `<div class="g"><div class="r"><i></i><span>${esc(g.name)}</span><em>${gcount(g)} ${t('peopleUnit')}</em></div>${poster ? `<p>${g.names.map(n => esc(n.name)).join(' · ')}</p>` : ''}</div>`).join('')}
       ${poster ? '' : `<div class="none" style="text-align:center">${t('privateList')}</div>`}
-      ${empty.length ? `<div class="none">還沒有名單：${esc(empty.map(g => g.name).join('、'))}</div>` : ''}
+      ${empty.length ? `<div class="none">${t('noGroupNames')}${esc(empty.map(g => g.name).join('、'))}</div>` : ''}
       ${!filled.length && !empty.length ? `<div class="none">${t('noGroups')}</div>` : ''}
     </div>
-    ${poster ? `<div class="poster-foot">同心代禱・${esc(fileDate().replace(/(\d{4})(\d{2})(\d{2})/, '$1/$2/$3'))}</div>` : `<div class="f"><div class="pb">${w.open === false ? t('openWall') : '🙏 ' + t('joinWall')}</div><div class="lk"><span style="color:var(--bar)">${t('card')}</span>　　${t('forward')}</div></div>`}
+    ${poster ? `<div class="poster-foot">${t('posterPray')}・${esc(fileDate().replace(/(\d{4})(\d{2})(\d{2})/, '$1/$2/$3'))}</div>` : `<div class="f"><div class="pb">${w.open === false ? t('openWall') : '🙏 ' + t('joinWall')}</div><div class="lk"><span style="color:var(--bar)">${t('card')}</span>　　${t('forward')}</div></div>`}
   </div>`;
 }
 
@@ -1755,8 +1786,8 @@ function loadShotLib() {
   if (window.modernScreenshot) return Promise.resolve(window.modernScreenshot);
   return SHOT_LIB || (SHOT_LIB = new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = 'lib/modern-screenshot.js';
-    s.onload = () => window.modernScreenshot ? res(window.modernScreenshot) : rej(new Error('截圖工具載入失敗'));
-    s.onerror = () => { SHOT_LIB = null; rej(new Error('截圖工具載入失敗，請再試一次')); };
+    s.onload = () => window.modernScreenshot ? res(window.modernScreenshot) : rej(new Error(t('imageToolFailed')));
+    s.onerror = () => { SHOT_LIB = null; rej(new Error(t('imageToolRetry'))); };
     document.head.appendChild(s);
   }));
 }
@@ -1770,7 +1801,7 @@ function offscreen(html, width = 390) {
 }
 const isMobileUA = () => /Android|iPhone|iPad|iPod|Mobile|Line\//i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 async function saveImage(el, filename) {
-  if (DEMO && PARAMS.has('noshot')) return toast('預覽模式：已產生圖片');
+  if (DEMO && PARAMS.has('noshot')) return toast(t('imageDemo'));
   const ms = await loadShotLib();
   await document.fonts.ready.catch(() => {});
   const blob = await ms.domToBlob(el, {
@@ -1830,10 +1861,10 @@ async function claimSync(code, auto) {
   SYNC_BUSY = true; if (auto && CARD && ROUTE.view === 'tabs' && TAB === 'card') renderCard();
   try {
     const r = await api('claimOld', { code });
-    if (!r.found) { toast(auto ? '雲端沒有找到這個同步碼的名單，先合併這支手機帶來的名字' : '找不到這個同步碼的名單，請再確認一次'); return false; }
+    if (!r.found) { toast(auto ? t('restoreMissingAuto') : t('restoreMissing')); return false; }
     if (auto) { PENDING_IMPORT = PENDING_IMPORT ? mergeCard(PENDING_IMPORT, r.data).card : r.data; return true; }
     const m = mergeCard(CARD, r.data); CARD_MODE = 'view'; renderCard();
-    await persistCard(m.card, m.added ? `已接回舊名單，加入 ${m.added} 個名字` : '舊名單裡的名字都已經在代禱卡上了');
+    await persistCard(m.card, m.added ? t('namesImported', { n: m.added }) : t('allAlready'));
     return true;
   } catch (e) { toast(e.message); return false; }
   finally { SYNC_BUSY = false; if (ROUTE.view === 'tabs' && TAB === 'card' && CARD) renderCard(); }
@@ -1884,7 +1915,7 @@ function parsePasted(txt, defDay) {
 }
 function cardText(i) {
   const d = CARD.days[i];
-  return `金香壇代禱｜${dayLabel(i)}－${d.cat}\n${d.names.length ? d.names.map((n, k) => `${k + 1}. ${n}`).join('\n') : '（尚無名單）'}\n\n撒上十二23「${CARD_VERSE.text}」\n\n我的代禱卡：https://liff.line.me/${LIFF_ID}?tab=card`;
+  return `${t('cardTextTitle')}｜${dayLabel(i)}－${d.cat}\n${d.names.length ? d.names.map((n, k) => `${k + 1}. ${n}`).join('\n') : t('emptyListText')}\n\n${t('verseReference')}「${CARD_VERSE.text}」\n\n${t('cardLink')}: https://liff.line.me/${LIFF_ID}?tab=card`;
 }
 async function persistCard(card, msg) {
   if (GUEST) { CARD = card; try { localStorage.setItem(GUEST_KEY, JSON.stringify(card)); } catch (e) {} if (msg) toast(msg); return true; }
@@ -1898,8 +1929,8 @@ function renderCard() {
   const today = new Date().getDay(), sel = CARD_SEL, d = CARD.days[sel];
   const marked = new Set((MARKS[sel] || []).filter(n => d.names.includes(n)));
   const dayNav = `<nav class="days" role="tablist" aria-label="${t('selectPrayerDay')}">${CARD.days.map((x, i) => `<button role="tab" aria-selected="${i === sel}" class="day ${i === sel ? 'on' : ''} ${i === today ? 'today' : ''}" data-day="${i}"><span class="wd">${i18n.language === 'en' ? ['Lord’s Day', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i] : (i === 0 ? '主日' : WD[i])}</span><span class="ct">${esc(x.cat)}</span></button>`).join('')}</nav>`;
-  const pend = SYNC_BUSY && PENDING_FROM === 'old' ? `<div class="import-note"><p><b>正在用同步碼接回舊代禱卡的雲端名單…</b></p></div>`
-    : PENDING_IMPORT ? `<div class="import-note"><p><b>${PENDING_FROM === 'old' ? '從舊的「金香壇代禱卡」帶來的名單' : PENDING_FROM === 'guest' ? '這支手機上（登入前）的代禱卡名單' : '收到一份代禱卡名單'}</b>（${countList(PENDING_IMPORT)} 個名字），要合併到你的代禱卡嗎？原有的名字不會被刪掉。</p><div class="actions"><button class="btn small send" id="imp-ok">合併</button><button class="btn small ghost" id="imp-no">略過</button></div></div>` : '';
+  const pend = SYNC_BUSY && PENDING_FROM === 'old' ? `<div class="import-note"><p><b>${t('importSyncing')}</b></p></div>`
+    : PENDING_IMPORT ? `<div class="import-note"><p><b>${PENDING_FROM === 'old' ? t('importOld') : PENDING_FROM === 'guest' ? t('importGuest') : t('importReceived')}</b> (${countList(PENDING_IMPORT)} ${t('namesCount')}) ${t('importQuestion')}</p><div class="actions"><button class="btn small send" id="imp-ok">${t('merge')}</button><button class="btn small ghost" id="imp-no">${t('skip')}</button></div></div>` : '';
   let body = '';
   if (CARD_MODE === 'edit') {
     const n = CARD_DRAFT.names;
@@ -1959,7 +1990,7 @@ function bindCard() {
     CARD_SEL = +b.dataset.day; CARD_MODE = 'view'; PASTE_PARSED = null; renderCard();
   });
   if ($('imp-ok')) {
-    $('imp-ok').onclick = async () => { const r = mergeCard(CARD, PENDING_IMPORT); PENDING_IMPORT = null; PENDING_FROM = ''; clearMove(); if (!GUEST) try { localStorage.removeItem(GUEST_KEY); } catch (e) {} renderCard(); await persistCard(r.card, r.added ? `已匯入 ${r.added} 個名字` : '這些名字都已經在名單裡了'); renderCard(); };
+    $('imp-ok').onclick = async () => { const r = mergeCard(CARD, PENDING_IMPORT); PENDING_IMPORT = null; PENDING_FROM = ''; clearMove(); if (!GUEST) try { localStorage.removeItem(GUEST_KEY); } catch (e) {} renderCard(); await persistCard(r.card, r.added ? t('namesImported', { n: r.added }) : t('allAlready')); renderCard(); };
     $('imp-no').onclick = () => { PENDING_IMPORT = null; PENDING_FROM = ''; clearMove(); if (!GUEST) try { localStorage.removeItem(GUEST_KEY); } catch (e) {} renderCard(); };
   }
   bindLetters(document);
@@ -1976,7 +2007,7 @@ function bindCard() {
     readDraft();
     const card = JSON.parse(JSON.stringify(CARD)), seen = new Set();
     card.days[sel] = { cat: CARD_DRAFT.cat.trim() || CARD_CATS[sel], names: CARD_DRAFT.names.map(x => x.replace(/\s+/g, ' ').trim()).filter(x => x && !seen.has(x) && seen.add(x)) };
-    CARD_MODE = 'view'; renderCard(); await persistCard(card, '已儲存'); renderCard();
+    CARD_MODE = 'view'; renderCard(); await persistCard(card, t('saved')); renderCard();
   });
   on('card-paste', () => { CARD_MODE = 'paste'; PASTE_PARSED = null; renderCard(); $('paste-in').focus(); });
   on('paste-cancel', () => { CARD_MODE = 'view'; PASTE_TEXT = ''; renderCard(); });
@@ -1990,7 +2021,7 @@ function bindCard() {
   on('paste-add', async () => {
     const inc = blankCard(); Object.keys(PASTE_PARSED).forEach(k => { inc.days[k].names = PASTE_PARSED[k]; });
     const r = mergeCard(CARD, inc); CARD_MODE = 'view'; PASTE_PARSED = null; PASTE_TEXT = ''; renderCard();
-    await persistCard(r.card, r.added ? `已加入 ${r.added} 個名字` : '名單裡的名字都已經有了，沒有新增'); renderCard();
+    await persistCard(r.card, r.added ? t('namesAddedCount', { n: r.added }) : t('allAlready')); renderCard();
   });
   on('card-code', () => { CARD_MODE = 'code'; renderCard(); });
   on('code-close', () => { CARD_MODE = 'view'; renderCard(); });
@@ -2006,7 +2037,7 @@ function bindCard() {
     const inc = decodeList($('code-in').value);
     if (!inc) return toast(t('invalidCode'));
     const r = mergeCard(CARD, inc); CARD_MODE = 'view'; renderCard();
-    await persistCard(r.card, r.added ? `已匯入 ${r.added} 個名字` : '這些名字都已經在名單裡了'); renderCard();
+    await persistCard(r.card, r.added ? t('namesImported', { n: r.added }) : t('allAlready')); renderCard();
   });
   bindShareBar('c-bar', { text: () => cardText(sel), line: () => shareText(cardText(sel)),
     name: () => `金香壇代禱-${dayLabel(sel)}${safeName(d.cat)}-${fileDate()}.png`,
@@ -2051,14 +2082,14 @@ async function copyText(text, done) {
   box.querySelector('#ss-close').onclick = () => box.remove();
 }
 async function shareText(text) {
-  if (DEMO) return toast('預覽模式：正式版會跳出 LINE 的選擇畫面');
-  try { await LIFF_READY; } catch (e) { return copyText(text, '已複製，可以貼到 LINE'); }
+  if (DEMO) return toast(t('shareTextDemo'));
+  try { await LIFF_READY; } catch (e) { return copyText(text, t('sendLineCopied')); }
   if (GUEST || !liff.isApiAvailable('shareTargetPicker') || (!liff.isLoggedIn() && !liff.isInClient())) {
     if (IN_LINE_APP || MOBILE_EXT) { location.href = lineShareUrl(text.slice(0, 1800)); return; }   // 直接打開 LINE 的分享畫面
-    return copyText(text, '已複製，可以貼到 LINE');
+    return copyText(text, t('sendLineCopied'));
   }
-  try { const r = await liff.shareTargetPicker([{ type: 'text', text: text.slice(0, 4900) }], { isMultiple: true }); toast(r ? '已傳到 LINE' : '已取消'); }
-  catch (e) { toast('傳送失敗：' + e.message); }
+  try { const r = await liff.shareTargetPicker([{ type: 'text', text: text.slice(0, 4900) }], { isMultiple: true }); toast(r ? t('sentLine') : t('cancelled')); }
+  catch (e) { toast(t('sendLineFailed') + e.message); }
 }
 
 /* ---------- 從代禱卡放上團體代禱牆 ---------- */
@@ -2141,7 +2172,7 @@ function manageHtml(w) {
         <button class="btn small danger" id="m-del" ${MSEL.size ? '' : 'disabled'}>${t('delete')}</button>
       </div>
     </div>
-    ${groups.length ? groups.map(g => `<div class="m-group"><h3>${esc(g.name)} <small>${g.names.length} 位</small></h3>
+    ${groups.length ? groups.map(g => `<div class="m-group"><h3>${esc(g.name)} <small>${g.names.length} ${t('peopleUnit')}</small></h3>
       ${g.names.length ? g.names.map(n => MEDIT === n.id ? `<div class="m-row editing">
           <input class="inp" id="me-name" maxlength="20" value="${esc(n.name)}" aria-label="${t('name')}">
           <select class="inp" id="me-group" aria-label="${t('groupLabel')}">${w.list.map(x => `<option ${x.name === g.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
@@ -2161,7 +2192,7 @@ function bindManage(w, redraw) {
     $('me-cancel').onclick = () => { MEDIT = ''; re(); };
     $('me-save').onclick = async () => {
       const btn = $('me-save'); btn.disabled = true;
-      try { const r = await api('editName', { wallId: w.id, entryId: MEDIT, name: $('me-name').value, group: $('me-group').value }); MEDIT = ''; redraw(r.wall); toast('已修改'); }
+      try { const r = await api('editName', { wallId: w.id, entryId: MEDIT, name: $('me-name').value, group: $('me-group').value }); MEDIT = ''; redraw(r.wall); toast(t('modified')); }
       catch (e) { toast(e.message); btn.disabled = false; }
     };
     $('me-name').onkeydown = e => { if (e.key === 'Enter') $('me-save').click(); };
@@ -2169,12 +2200,12 @@ function bindManage(w, redraw) {
   $('m-move').onchange = async e => {
     const g = e.target.value; if (!g || !MSEL.size) return;
     e.target.disabled = true;
-    try { const r = await api('moveNames', { wallId: w.id, entryIds: [...MSEL], group: g }); toast(`已把 ${MSEL.size} 位移到「${g}」`); MSEL.clear(); redraw(r.wall); }
+    try { const r = await api('moveNames', { wallId: w.id, entryIds: [...MSEL], group: g }); toast(t('namesMoved', { n: MSEL.size, group: g })); MSEL.clear(); redraw(r.wall); }
     catch (x) { toast(x.message); e.target.disabled = false; }
   };
-  $('m-del').onclick = () => armThen($('m-del'), `刪除 ${MSEL.size} 位？`, async () => {
+  $('m-del').onclick = () => armThen($('m-del'), t('deleteNamesConfirm', { n: MSEL.size }), async () => {
     $('m-del').disabled = true;
-    try { const n = MSEL.size; const r = await api('removeNames', { wallId: w.id, entryIds: [...MSEL] }); MSEL.clear(); redraw(r.wall); toast(`已刪除 ${n} 位`); }
+    try { const n = MSEL.size; const r = await api('removeNames', { wallId: w.id, entryIds: [...MSEL] }); MSEL.clear(); redraw(r.wall); toast(t('namesDeleted', { n })); }
     catch (x) { toast(x.message); $('m-del').disabled = false; }
   });
 }
@@ -2197,7 +2228,7 @@ const selBarHtml = (id, n) => `<div class="sel-bar" id="${id}"><span>${t('select
 function bindSelBar(id, after) {
   const bar = $(id); if (!bar) return;
   bar.querySelectorAll('[data-sa]').forEach(b => b.onclick = () => {
-    if (!WSEL.size) return toast('請先勾選代禱牆');
+    if (!WSEL.size) return toast(t('selectWallFirst'));
     const ids = [...WSEL];
     const go = async () => {
       b.disabled = true;
@@ -2205,16 +2236,16 @@ function bindSelBar(id, after) {
         if (b.dataset.sa === 'del') {
           const r = await api('deleteWalls', { wallIds: ids });
           WALLS = WALLS.filter(x => !r.deleted.includes(x.id)); JOINED = JOINED.filter(x => !r.deleted.includes(x.id));
-          toast(`已刪除 ${r.deleted.length} 面代禱牆${r.skipped.length ? `（${r.skipped.length} 面沒有權限）` : ''}`);
+          toast(t('wallsDeleted', { n: r.deleted.length }) + (r.skipped.length ? ` (${r.skipped.length} ${t('noAccess')})` : ''));
         } else {
           const open = b.dataset.sa === 'open', r = await api('setOpenMany', { wallIds: ids, open });
           [WALLS, JOINED].forEach(arr => arr.forEach(x => { if (r.updated.includes(x.id)) x.open = open; }));
-          toast(`${open ? '已開放' : '已停止'} ${r.updated.length} 面代禱牆`);
+          toast(t(open ? 'wallsOpened' : 'wallsClosed', { n: r.updated.length }));
         }
         cacheSet('platform', { me: ME, walls: WALLS }); WSEL.clear(); after();
       } catch (e) { toast(e.message); b.disabled = false; }
     };
-    if (b.dataset.sa === 'del') armThen(b, `確定刪除 ${ids.length} 面？`, go); else go();
+    if (b.dataset.sa === 'del') armThen(b, t('deleteWallsConfirm', { n: ids.length }), go); else go();
   });
 }
 function bindWallRows(scope, onOpen, after) {
@@ -2280,15 +2311,15 @@ function drawAdmin() {
     let added = 0, updated = 0, skipped = ex.lists.length - lists.length;
     try {
       for (let i = 0; i < lists.length; i += 150) {
-        toast(`匯入中… ${Math.min(i + 150, lists.length)} / ${lists.length}`);
+        toast(`${t('importProgress')} ${Math.min(i + 150, lists.length)} / ${lists.length}`);
         const r = await api('importOld', { lists: lists.slice(i, i + 150) }); added += r.added; updated += r.updated; skipped += r.skipped;
       }
-      toast(`匯入完成：新增 ${added} 份、更新 ${updated} 份、略過 ${skipped} 份`);
+      toast(t('importSummary', { added, updated, skipped }));
     } catch (err) { toast(err.message); }
     ADMIN = await api('adminOverview').catch(() => ADMIN); drawAdmin();
   };
   $('a-all').onchange = e => { list.forEach(w => e.target.checked ? WSEL.add(w.id) : WSEL.delete(w.id)); drawAdmin(); };
-  $('a-copy').onclick = () => copyText([`${document.title}｜總管理統計`, `代禱牆 ${s.walls} 面（填寫中 ${s.open}）`, `${t('gospelNames')} ${s.names} 個、${t('contributors')} ${s.fillers} 位`, `使用個人代禱卡 ${s.cardUsers} 人（${s.cardNames} 個名字）`, '', ...ADMIN.walls.map(w => `・${w.title}（${w.creator || '—'}）${w.total} 位・${w.open ? '填寫中' : '已停止'}`)].join('\n'), '已複製統計');
+  $('a-copy').onclick = () => copyText([`${document.title} | ${t('statistics')}`, `${t('walls')} ${s.walls} (${t('open')} ${s.open})`, `${t('gospelNames')} ${s.names}, ${t('contributors')} ${s.fillers}`, `${t('cardUsers')} ${s.cardUsers} (${s.cardNames} ${t('namesCount')})`, '', ...ADMIN.walls.map(w => `・${w.title} (${w.creator || '—'}) ${w.total} ${t('peopleUnit')} · ${w.open ? t('open') : t('closed')}`)].join('\n'), t('copiedStats'));
   bindWallRows($('a-list'), id => { const w = ADMIN.walls.find(x => x.id === id); if (w) updateLocal(w); go({ view: 'detail', id, from: 'admin' }); }, drawAdmin);
   bindSelBar('a-sel', async () => { ADMIN = await api('adminOverview').catch(() => ADMIN); drawAdmin(); });
 }
@@ -2369,7 +2400,7 @@ async function autoMigrate() {
   if (move && move.s) { try { const r = await api('claimOld', { code: move.s }); if (r.found) { inc = mergeCard(inc, r.data).card; cloud = true; } } catch (e) {} }
   const m = mergeCard(CARD, inc);
   const saved = await persistCard(m.card);
-  if (!saved) { MIGRATING = null; if (ROUTE.view === 'tabs') render(); toast('名單還沒存到雲端，請稍後再打開一次，會再自動同步'); return; }   // 沒存成功就不要清掉搬家資料，下次再試
+  if (!saved) { MIGRATING = null; if (ROUTE.view === 'tabs') render(); toast(t('migrationFailed')); return; }   // 沒存成功就不要清掉搬家資料，下次再試
   if (!GUEST) { clearMove(); try { localStorage.removeItem(GUEST_KEY); } catch (e) {} }
   MIGRATING = { state: 'done', added: m.added, total: countList(inc), cloud };
   if (ROUTE.view === 'tabs') { TAB = 'card'; render(); }
@@ -2431,7 +2462,7 @@ function render() {
   const cur = document.querySelector('.tabs [aria-selected="true"]'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('help').onclick = () => startTour(TAB === 'card' ? CARD_TOUR : TOUR_STEPS);
   if ($('install-link')) $('install-link').onclick = startInstall;
-  if (GUEST && TAB !== 'card') return guestLocked(TAB === 'new' ? '建立代禱牆' : '代禱牆');
+  if (GUEST && TAB !== 'card') return guestLocked(TAB === 'new' ? t('createWall') : t('walls'));
   if (TAB === 'new') renderCompose(); else if (TAB === 'walls') renderWallsTab(); else renderCard();
 }
 
@@ -2482,7 +2513,7 @@ function bindWallForm(d, base, onChange) {
   const drawRows = focusLast => {
     $('group-rows').innerHTML = d.groups.map((g, i) => {
       const n = counts[g.from || ''] || 0;
-      return `<div class="group-row"><input class="inp" data-g="${i}" maxlength="20" value="${esc(g.name)}" data-i18n-placeholder="groupName" placeholder="${t('groupName')}" aria-label="${i18n.language === 'en' ? `Small group ${i + 1}` : `第 ${i + 1} 個排`}">${n ? `<span class="n">${n} 位</span>` : ''}<button class="icon-btn" type="button" data-gdel="${i}" data-i18n-aria-label="removeGroup" aria-label="${t('removeGroup')}">×</button></div>`;
+      return `<div class="group-row"><input class="inp" data-g="${i}" maxlength="20" value="${esc(g.name)}" data-i18n-placeholder="groupName" placeholder="${t('groupName')}" aria-label="${i18n.language === 'en' ? `Small group ${i + 1}` : `第 ${i + 1} 個排`}">${n ? `<span class="n">${n} ${t('peopleUnit')}</span>` : ''}<button class="icon-btn" type="button" data-gdel="${i}" data-i18n-aria-label="removeGroup" aria-label="${t('removeGroup')}">×</button></div>`;
     }).join('');
     document.querySelectorAll('[data-g]').forEach(inp => {
       inp.oninput = () => { d.groups[+inp.dataset.g].name = inp.value; pv(); };
@@ -2493,7 +2524,7 @@ function bindWallForm(d, base, onChange) {
       const i = +b.dataset.gdel, g = d.groups[i], n = counts[g.from || ''] || 0;
       const remove = () => { d.groups.splice(i, 1); if (!d.groups.length) d.groups.push({ name: '', from: '' }); drawRows(); pv(); };
       if (!n) return remove();
-      if (!b.classList.contains('armed')) toast(`這個排有 ${n} 位，儲存後名單會一起刪除。再按一次 × 確定移除`);
+      if (!b.classList.contains('armed')) toast(t('deleteGroupWarning', { n }));
       armThen(b, '!', remove);
     });
     if (focusLast) { const all = document.querySelectorAll('[data-g]'); all[all.length - 1].focus(); }
@@ -2508,15 +2539,15 @@ function bindWallForm(d, base, onChange) {
   $('g-bulk').onclick = () => { $('bulk-box').hidden = !$('bulk-box').hidden; if (!$('bulk-box').hidden) $('bulk').focus(); };
   $('bulk-ok').onclick = () => {
     const add = String($('bulk').value).split(/\n+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
-    if (!add.length) return toast('請輸入排的名稱，一行一個');
+    if (!add.length) return toast(t('enterGroupsFirst'));
     d.groups = d.groups.filter(g => g.name.trim() || g.from);
     add.forEach(name => { if (!d.groups.some(g => g.name.trim() === name)) d.groups.push({ name, from: '' }); });
-    $('bulk').value = ''; $('bulk-box').hidden = true; drawRows(); pv(); toast(`已加入 ${add.length} 個排`);
+    $('bulk').value = ''; $('bulk-box').hidden = true; drawRows(); pv(); toast(t('bulkAdded', { n: add.length }));
   };
   $('g-home').onmousedown = e => e.preventDefault(); // 不要讓輸入框失去焦點
   $('g-home').onclick = () => {
     const inp = lastGroupInput && lastGroupInput.isConnected ? lastGroupInput : null;
-    if (!inp) return toast('請先點一下要加上 🏠 的排名');
+    if (!inp) return toast(t('selectHomeFirst'));
     const g = d.groups[+inp.dataset.g];
     g.name = g.name.startsWith('🏠') ? g.name.replace(/^🏠\s*/, '') : '🏠' + g.name;
     inp.value = g.name; inp.focus(); pv();
@@ -2529,10 +2560,10 @@ const toPayload = d => ({ title: d.title.trim(), tag: d.tag.trim(), verse: d.ver
   groups: d.groups.map(g => ({ name: g.name.replace(/\s+/g, ' ').trim(), from: g.from || '' })).filter(g => g.name) });
 function formProblem(d) {
   const p = toPayload(d);
-  if (!p.title) return ['請填寫代禱牆名稱', 'w-title'];
-  if (!p.groups.length && !p.allowAdd) return ['請至少設定一個排，或開放成員自己新增排', 'group-rows'];
+  if (!p.title) return [t('formTitle'), 'w-title'];
+  if (!p.groups.length && !p.allowAdd) return [t('formGroups'), 'group-rows'];
   const names = p.groups.map(g => g.name), dup = names.find((n, i) => names.indexOf(n) !== i);
-  if (dup) return [`「${dup}」重複了`, 'group-rows'];
+  if (dup) return [`${dup} ${t('duplicated')}`, 'group-rows'];
   return null;
 }
 
@@ -2545,7 +2576,7 @@ function renderCompose() {
 async function createAndSend() {
   const bad = formProblem(draft);
   if (bad) { toast(bad[0]); const el = $(bad[1]); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-  const btn = $('send'); btn.disabled = true; btn.textContent = '建立中…';
+  const btn = $('send'); btn.disabled = true; btn.textContent = t('creating');
   try {
     const { wall } = await api('createWall', { wall: toPayload(draft) });
     WALLS.unshift({ ...wall, mine: true }); cacheSet('platform', { me: ME, walls: WALLS });
@@ -2553,7 +2584,7 @@ async function createAndSend() {
     draft = blankDraft(); try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
     TAB = 'walls'; go({ view: 'detail', id: wall.id });
     await share(wall);
-  } catch (e) { toast(e.message); btn.disabled = false; btn.innerHTML = `${ICON_SEND}建立並傳到 LINE 群組`; }
+  } catch (e) { toast(e.message); btn.disabled = false; btn.innerHTML = `${ICON_SEND}${t('send')}`; }
 }
 
 /* ---------- 代禱牆管理頁 ---------- */
@@ -2569,10 +2600,10 @@ async function renderDetail(id) {
 }
 
 function textList(w) {
-  return [`🙏 ${w.title}`, `共 ${w.total} 位福音朋友，${w.filled} 個排已填`, '']
-    .concat(w.list.filter(g => g.names.length).map(g => `【${g.name}】${g.names.length} 位\n${g.names.map(n => n.name).join('、')}`))
-    .concat(w.list.some(g => !g.names.length) ? ['', `還沒有名單：${w.list.filter(g => !g.names.length).map(g => g.name).join('、')}`] : [])
-    .concat(w.id ? ['', `👉 打開代禱牆：${wallLink(w)}`] : []).join('\n');
+  return [`🙏 ${w.title}`, t('listSummary', { total: w.total, filled: w.filled }), '']
+    .concat(w.list.filter(g => g.names.length).map(g => `【${g.name}】${g.names.length} ${t('peopleUnit')}\n${g.names.map(n => n.name).join('、')}`))
+    .concat(w.list.some(g => !g.names.length) ? ['', `${t('noGroupNames')}${w.list.filter(g => !g.names.length).map(g => g.name).join('、')}`] : [])
+    .concat(w.id ? ['', `👉 ${t('openLink')}: ${wallLink(w)}`] : []).join('\n');
 }
 
 function drawDetail(w) {
@@ -2588,11 +2619,11 @@ function drawDetail(w) {
       <button class="btn ghost" id="d-toggle" style="grid-column:1 / -1">${w.open ? t('stopEntries') : t('reopen')}</button>
     </div>
     <section class="card" style="margin-top:18px">
-      <h2>${t('memberHeading')} <small>${(w.members || []).length} 人看得到這面代禱牆</small></h2>
+      <h2>${t('memberHeading')} <small>${(w.members || []).length} ${t('visibleMembers')}</small></h2>
       <div id="d-members">${membersHtml(w)}</div>
     </section>
     <section class="card" style="margin-top:18px">
-      <h2>${t('listManagement')} <small>${t('wallCount')} ${w.total} 位</small></h2>
+      <h2>${t('listManagement')} <small>${t('wallCount')} ${w.total} ${t('peopleUnit')}</small></h2>
       <p class="hint" style="margin:-6px 0 8px">${t('listManageHint')}</p>
       <div id="d-manage">${manageHtml(w)}</div>
     </section>
@@ -2604,7 +2635,7 @@ function drawDetail(w) {
   $('d-edit').onclick = () => go({ view: 'edit', id: w.id });
   $('d-toggle').onclick = async () => {
     const b = $('d-toggle'); b.disabled = true;
-    try { const r = await api('setOpen', { wallId: w.id, open: !w.open }); updateLocal(r.wall); toast(r.wall.open ? '已重新開放填寫' : '已停止填寫'); drawDetail(r.wall); }
+    try { const r = await api('setOpen', { wallId: w.id, open: !w.open }); updateLocal(r.wall); toast(r.wall.open ? t('reopened') : t('closedEntries')); drawDetail(r.wall); }
     catch (e) { toast(e.message); b.disabled = false; }
   };
   const redraw = wall => { updateLocal(wall); const y = window.scrollY; drawDetail(wall); window.scrollTo(0, y); };
@@ -2622,10 +2653,10 @@ function updateLocal(wall) {
   cacheSet('platform', { me: ME, walls: WALLS });
 }
 
-function renderEdit(id) {
+function renderEdit(id, preserve = false) {
   const w = WALLS.find(x => x.id === id);
   if (!w) return go({ view: 'tabs' });
-  editDraft = { title: w.title, tag: w.tag, verse: w.verse, desc: w.desc, allowAdd: w.allowAdd, theme: w.theme,
+  if (!preserve) editDraft = { title: w.title, tag: w.tag, verse: w.verse, desc: w.desc, allowAdd: w.allowAdd, theme: w.theme,
     groups: w.list.map(g => ({ name: g.name, from: g.name })) };
   if (!editDraft.groups.length) editDraft.groups.push({ name: '', from: '' });
   view(`<div class="subbar"><button class="back" id="back">‹ ${t('cancel')}</button><h1>${t('editingWall')}</h1><span></span></div>
@@ -2637,7 +2668,7 @@ function renderEdit(id) {
     const bad = formProblem(editDraft);
     if (bad) return toast(bad[0]);
     const btn = $('save'); btn.disabled = true; btn.textContent = t('saving');
-    try { const r = await api('updateWall', { wallId: id, wall: toPayload(editDraft) }); updateLocal(r.wall); toast('已儲存。要讓群組看到新內容，請再發送一次圖卡'); go({ view: 'detail', id }); }
+    try { const r = await api('updateWall', { wallId: id, wall: toPayload(editDraft) }); updateLocal(r.wall); toast(t('updatedWall')); go({ view: 'detail', id }); }
     catch (e) { toast(e.message); btn.disabled = false; btn.textContent = t('save'); }
   };
 }

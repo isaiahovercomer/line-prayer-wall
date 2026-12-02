@@ -13,4 +13,11 @@ with sync_playwright() as p:
     assert page.locator('#edit-save').inner_text() == 'Save changes'
     assert page.locator('[data-ci="0"]').input_value() == 'Grace'
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.locator('#edit-cancel').click()
+    page.locator('#card-paste').click()
+    page.locator('#paste-in').fill('Grace')
+    page.locator('[data-lang-toggle]').click()
+    assert page.locator('#paste-in').input_value() == 'Grace'
+    assert page.locator('#paste-parse').inner_text() == '整理成名字'
+    assert page.locator('[data-tab=card]').inner_text().strip() == '我的代禱卡'
     browser.close()
