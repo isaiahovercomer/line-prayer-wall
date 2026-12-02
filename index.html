@@ -602,6 +602,9 @@
   html[lang="en"] .card > h2, html[lang="en"] .hero h1, html[lang="en"] header.top h1,
   html[lang="en"] .pcard .head h2, html[lang="en"] .btn { letter-spacing: normal; }
   html[lang="en"] .swatches button { width: 78px; overflow-wrap: normal; }
+  html[lang="en"] .card-hero.brand-hero h1 { font-size: 1.35rem; letter-spacing: normal; text-indent: 0; line-height: 1.2; }
+  html[lang="en"] .card-hero.brand-hero .date { letter-spacing: normal; }
+  html[lang="en"] .cell-in::placeholder { font-size: .8rem; letter-spacing: 0; }
   @media (max-width: 420px) { html[lang="en"] .card > h2 { display: block; } html[lang="en"] .card > h2 small { display: block; } }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -617,7 +620,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, language: navigator.
 const t = key => i18n.t(key);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.15.0';
+const APP_VERSION = '1.15.1';
 const APP_DATE = '2026/12/02';
 function updateVersionLabel() { document.documentElement.style.setProperty('--app-ver', JSON.stringify(`${t('title')} v${APP_VERSION} (${APP_DATE})`)); }
 updateVersionLabel();
@@ -701,7 +704,8 @@ document.addEventListener('click', e => {
   updateVersionLabel();
   if (document.querySelector('.install-steps, #do-install')) document.title = t('install') + ' — ' + t('title');
   else if (document.title === PrayerI18n.I18N.zh.title || document.title === PrayerI18n.I18N.en.title) document.title = t('title');
-  if (document.getElementById('panel') && typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB !== 'new' && CARD_MODE === 'view') render();
+  if (document.getElementById('panel') && typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB === 'card' && CARD_MODE === 'edit') { readDraft(); render(); }
+  else if (document.getElementById('panel') && typeof ME !== 'undefined' && ME && ROUTE.view === 'tabs' && TAB !== 'new' && CARD_MODE === 'view') render();
   // A full render can discard unsaved inputs. Translate existing marked nodes in place.
   document.querySelectorAll('[data-lang-toggle]').forEach(b => b.setAttribute('aria-label', t('language')));
 });
@@ -1169,11 +1173,11 @@ function webLogin(extra) {
 function waitHandoff(ho, back) {
   LOGGING_IN = false;
   view(`<section class="solo"><div class="msg-card move-card"><div class="move-pom">${pomSvg()}</div>
-    <h1>請在 LINE 按「登入」</h1>
-    <p>會跳到 LINE（或 Safari）確認登入。確認好之後，<b>回到這個畫面</b>就會自動登入。</p>
+    <h1>${t('loginInLine')}</h1>
+    <p>${t('loginHandoff')}</p>
     ${loading()}
-    <button class="btn send huge" id="ho-check">我已經登入好了</button>
-    <button class="btn ghost" id="ho-again" style="margin-top:10px">重新登入</button></div></section>`);
+    <button class="btn send huge" id="ho-check">${t('loginChecked')}</button>
+    <button class="btn ghost" id="ho-again" style="margin-top:10px">${t('loginAgain')}</button></div></section>`);
   let done = false, n = 0;
   const check = async () => {
     if (done) return;
@@ -1184,7 +1188,7 @@ function waitHandoff(ho, back) {
   };
   const timer = setInterval(() => { if (++n > 240 || done) return clearInterval(timer); if (document.visibilityState === 'visible') check(); }, 2500);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
-  $('ho-check').onclick = () => { toast('檢查中…'); check().then(() => { if (!done) toast('還沒收到登入，請在 LINE 按「登入」後再回來'); }); };
+  $('ho-check').onclick = () => { toast(t('checking')); check().then(() => { if (!done) toast(t('loginPending')); }); };
   $('ho-again').onclick = () => { done = true; clearInterval(timer); webLogin({ tab: 'card' }); };
 }
 const isWebLoginReturn = () => /^pw/.test(PARAMS.get('state') || '') && !PARAMS.has('liffClientId') && (PARAMS.has('code') || PARAMS.has('error'));
@@ -1194,7 +1198,7 @@ async function webLoginReturn() {
   try { mine = localStorage.getItem('pw.wl.state') === state; back = localStorage.getItem('pw.wl.back') || '/'; localStorage.removeItem('pw.wl.back'); localStorage.removeItem('pw.wl.state'); } catch (e) {}
   if (!back.startsWith(WEB_REDIRECT)) back = WEB_REDIRECT;
   if (PARAMS.has('error')) { const why = PARAMS.get('error_description') || PARAMS.get('error'); history.replaceState(null, '', back); return loginFailed('', why); }   // 使用者在 LINE 畫面按了取消
-  view(`<section class="solo"><div class="msg-card"><div class="move-pom">${pomSvg()}</div><h1>正在登入…</h1>${loading()}</div></section>`);
+  view(`<section class="solo"><div class="msg-card"><div class="move-pom">${pomSvg()}</div><h1>${t('loginProgress')}</h1>${loading()}</div></section>`);
   try {
     const j = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'lineCode', code: PARAMS.get('code'), redirectUri: WEB_REDIRECT, handoff: ho }) }).then(r => r.json());
     if (!j.ok) throw new Error(i18n.translateBackend(j.error));
@@ -1204,9 +1208,9 @@ async function webLoginReturn() {
       // 登入是從別的地方（例如手機主畫面的圖示）開始的：請他回到那裡，那邊會自動登入
       history.replaceState(null, '', '/');
       return view(`<section class="solo"><div class="msg-card move-card"><div class="move-pom">${pomSvg()}</div>
-        <h1>✓ 登入好了</h1>
-        <p class="big">如果你是從<b>手機主畫面的「我的代禱卡」</b>按登入的，<br>請回到主畫面打開它，就會自動登入。</p>
-        <a class="btn ghost" href="/?tab=card" style="margin-top:14px">在這裡繼續使用</a></div></section>`);
+        <h1>${t('loginComplete')}</h1>
+        <p class="big">${t('loginReturnHome')}</p>
+        <a class="btn ghost" href="/?tab=card" style="margin-top:14px">${t('continueHere')}</a></div></section>`);
     }
     location.replace(back);
   } catch (e) { history.replaceState(null, '', back); loginFailed('', e.message); }
@@ -1218,15 +1222,15 @@ function loginFailed(reason, detail) {
   const inapp = reason === 'inapp' || IN_LINE_APP;
   view(`<section class="solo"><div class="msg-card move-card">
     <div class="move-pom">${pomSvg()}</div>
-    <h1>${reason === 'inapp' ? '這個畫面沒辦法登入 LINE' : 'LINE 登入沒有完成'}</h1>
-    <p>沒關係，你的名單還在 LINE 帳號裡，沒有不見。${inapp ? '請按下面的大按鈕，改用手機的瀏覽器（Safari 或 Chrome）打開，再按「登入」。' : '請按下面的大按鈕，改在 LINE 裡打開，LINE 會自動幫你登入並同步名單。'}</p>
-    ${inapp ? `<a class="btn send huge" href="${esc(externalUrl({ tab: 'card' }))}">用手機瀏覽器打開</a>
-    <p class="muted small" style="margin-top:10px">沒有反應的話：點右上角「⋯」，選「用預設瀏覽器開啟」。</p>
-    <a class="btn ghost" href="${esc(liffOpenUrl())}" style="margin-top:10px">在 LINE 裡打開</a>` : `<a class="btn send huge" href="${esc(liffOpenUrl())}">在 LINE 裡打開</a>`}
-    <button class="btn ghost" id="lf-retry" style="margin-top:12px${inapp && !WEB_LOGIN ? ';display:none' : ''}">再試一次登入</button>
-    <button class="link small" id="lf-guest" style="margin-top:16px">先只在這支手機使用</button>
-    ${detail ? `<p class="muted small" style="margin-top:10px;opacity:.7">（原因：${esc(String(detail).slice(0, 120))}）</p>` : ''}
-    <p class="muted small" style="margin-top:14px">也可以在代禱卡的「名單代碼」輸入舊的同步碼接回名單。<a href="move.html" target="_blank" rel="noopener">看圖文教學</a></p>
+    <h1>${t(reason === 'inapp' ? 'loginUnavailable' : 'loginIncomplete')}</h1>
+    <p>${t('loginListSafe')} ${t(inapp ? 'loginExternalHint' : 'loginLineHint')}</p>
+    ${inapp ? `<a class="btn send huge" href="${esc(externalUrl({ tab: 'card' }))}">${t('openBrowser')}</a>
+    <p class="muted small" style="margin-top:10px">${t('browserMenuHint')}</p>
+    <a class="btn ghost" href="${esc(liffOpenUrl())}" style="margin-top:10px">${t('openLine')}</a>` : `<a class="btn send huge" href="${esc(liffOpenUrl())}">${t('openLine')}</a>`}
+    <button class="btn ghost" id="lf-retry" style="margin-top:12px${inapp && !WEB_LOGIN ? ';display:none' : ''}">${t('retryLogin')}</button>
+    <button class="link small" id="lf-guest" style="margin-top:16px">${t('usePhoneOnly')}</button>
+    ${detail ? `<p class="muted small" style="margin-top:10px;opacity:.7">(${t('reason')}${esc(String(detail).slice(0, 120))})</p>` : ''}
+    <p class="muted small" style="margin-top:14px">${t('loginGuideHint')}<a href="move.html" target="_blank" rel="noopener">${t('illustratedGuide')}</a></p>
   </div></section>`);
   $('lf-retry').onclick = () => loginNow('card');
   $('lf-guest').onclick = () => { GUEST = true; guestFlow(); };
@@ -1235,16 +1239,16 @@ const openInLineUrl = () => liffOpenUrl();
 function guestNote() {
   const empty = !CARD || countList(CARD) === 0;
   if (OPENED_IN_LINE || empty) return `<div class="guest-note login-first">
-    <p><b>${OPENED_IN_LINE ? '已經在 LINE 裡打開了' : STANDALONE ? '主畫面上的代禱卡還沒登入 LINE' : '這個瀏覽器還沒登入 LINE'}</b><br>你在 LINE 裡加過的名單都存在 LINE 帳號裡，<b>沒有不見</b>；${STANDALONE ? '這裡還沒登入' : '這個瀏覽器還沒登入'}，所以是空的。${OPENED_IN_LINE ? '請到 LINE 裡看，或' : ''}按下面的按鈕登入一次，之後在這裡也看得到，不用再登入。</p>
-    <button class="btn send huge-sync" data-login>登入 LINE，看我的名單</button>
-    ${STANDALONE ? '' : `<div class="actions"><a class="btn small" href="${esc(liffOpenUrl())}">改在 LINE 裡打開</a></div>`}</div>`;
-  return `<div class="guest-note"><p><b>目前名單只存在這支手機。</b>登入 LINE 後可以存到雲端（換手機不會不見），也能使用小區代禱牆。</p>
-    <div class="actions"><button class="btn small send" data-login>登入 LINE</button><a class="btn small" href="${esc(liffOpenUrl())}">在 LINE 裡打開</a></div></div>`;
+    <p><b>${t(OPENED_IN_LINE ? 'guestOpenLine' : STANDALONE ? 'guestStandalone' : 'guestBrowser')}</b><br>${t('guestExplanation')}</p>
+    <button class="btn send huge-sync" data-login>${t('guestSignIn')}</button>
+    ${STANDALONE ? '' : `<div class="actions"><a class="btn small" href="${esc(liffOpenUrl())}">${t('openLine')}</a></div>`}</div>`;
+  return `<div class="guest-note"><p><b>${t('guestLocal')}</b> ${t('guestLocalHelp')}</p>
+    <div class="actions"><button class="btn small send" data-login>${t('login')}</button><a class="btn small" href="${esc(liffOpenUrl())}">${t('openLine')}</a></div></div>`;
 }
 function guestLocked(what) {
-  $('panel').innerHTML = `<div class="msg-card guest-lock"><div class="move-pom">${pomSvg()}</div><h2>${what}需要登入 LINE</h2>
-    <p class="muted">代禱牆是和小區、小排的弟兄姊妹一起用的，需要知道你是誰。登入後，這支手機上的代禱卡名單也可以一起存到雲端。</p>
-    <button class="btn send" data-login>登入 LINE</button><a class="btn ghost" href="${esc(liffOpenUrl())}">在 LINE 裡打開</a></div>`;
+  $('panel').innerHTML = `<div class="msg-card guest-lock"><div class="move-pom">${pomSvg()}</div><h2>${what} ${t('guestLocked')}</h2>
+    <p class="muted">${t('guestLockedHelp')}</p>
+    <button class="btn send" data-login>${t('login')}</button><a class="btn ghost" href="${esc(liffOpenUrl())}">${t('openLine')}</a></div>`;
   bindLogin();
 }
 function bindLogin() { document.querySelectorAll('[data-login]').forEach(b => b.onclick = () => loginNow(TAB)); }
@@ -1269,7 +1273,7 @@ function moveLanding() {
     <p class="muted small" style="margin-top:14px">會請你用 LINE 確認登入一次（可能會跳到 LINE 再自動回來）。之後名單就跟著你的 LINE，換手機也不會不見。</p>
     ${MOBILE_EXT && !STANDALONE ? `<a class="btn ghost" id="mv-sync-line" href="${esc(liffOpenUrl())}" style="margin-top:10px">改在 LINE 裡打開</a>` : ''}
     <button class="link small" id="mv-skip" style="margin-top:18px">先不要登入，只在這支手機使用</button>
-    <p class="small" style="margin-top:10px"><a href="move.html" target="_blank" rel="noopener">看圖文教學</a></p>
+    <p class="small" style="margin-top:10px"><a href="move.html" target="_blank" rel="noopener">${t('illustratedGuide')}</a></p>
   </div></section>`);
   $('mv-sync').onclick = () => { $('mv-sync').disabled = true; $('mv-sync').textContent = '正在前往 LINE…'; loginNow('card'); };
   $('mv-skip').onclick = () => guestFlow();
@@ -1323,16 +1327,16 @@ function membersHtml(w) {
   const ms = w.members || [];
   const selectable = ms.filter(m => m.role !== 'owner');
   return `<div class="m-bar" style="margin:0 0 8px">
-      <label class="m-all"><input type="checkbox" id="u-all" ${selectable.length && selectable.every(m => USEL.has(m.key)) ? 'checked' : ''}> 全選</label>
-      <span class="m-n">已選 <b>${USEL.size}</b></span>
-      <button class="btn small danger" id="u-del" ${USEL.size ? '' : 'disabled'}>移除成員</button>
+      <label class="m-all"><input type="checkbox" id="u-all" ${selectable.length && selectable.every(m => USEL.has(m.key)) ? 'checked' : ''}> ${t('selectAll')}</label>
+      <span class="m-n">${t('selected')} <b>${USEL.size}</b></span>
+      <button class="btn small danger" id="u-del" ${USEL.size ? '' : 'disabled'}>${t('memberRemove')}</button>
     </div>
     ${ms.map(m => `<label class="m-row">${m.role === 'owner' ? '<span class="u-owner" aria-hidden="true"></span>' : `<input type="checkbox" data-us="${esc(m.key)}" ${USEL.has(m.key) ? 'checked' : ''}>`}
-      <span class="m-name">${esc(m.name || '（未命名）')}</span>
-      <span class="m-by">${m.joined ? `${esc(m.joined)} 加入` : ''}${m.last ? `・最近 ${esc(m.last)}` : ''}</span>
-      ${m.role === 'owner' ? `<span class="role owner">建立者</span>` : w.isCreator || ME_ADMIN() ? `<button type="button" class="role ${m.role}" data-role="${esc(m.key)}" data-to="${m.role === 'admin' ? 'member' : 'admin'}" title="點一下切換">${ROLE_TEXT[m.role] || '成員'}</button>` : `<span class="role ${m.role}">${ROLE_TEXT[m.role] || '成員'}</span>`}
+      <span class="m-name">${esc(m.name || t('noName'))}</span>
+      <span class="m-by">${m.joined ? `${esc(m.joined)} ${t('joinedOn')}` : ''}${m.last ? ` · ${t('lastActive')} ${esc(m.last)}` : ''}</span>
+      ${m.role === 'owner' ? `<span class="role owner">${t('owner')}</span>` : w.isCreator || ME_ADMIN() ? `<button type="button" class="role ${m.role}" data-role="${esc(m.key)}" data-to="${m.role === 'admin' ? 'member' : 'admin'}" title="${t('changeRole')}">${t(m.role === 'admin' ? 'coManager' : 'member')}</button>` : `<span class="role ${m.role}">${t(m.role === 'admin' ? 'coManager' : 'member')}</span>`}
     </label>`).join('')}
-    <p class="hint">只有這裡的人看得到這面代禱牆和上面的名字。「協助管理」可以一起修改名單；點角色可以切換。移除後，對方要重新按邀請圖卡的「加入」才看得到。</p>`;
+    <p class="hint">${t('membersHint')}</p>`;
 }
 const ME_ADMIN = () => !!(ME && ME.isAdmin);
 function bindMembers(w, redraw) {
@@ -1342,12 +1346,12 @@ function bindMembers(w, redraw) {
   box.querySelectorAll('[data-us]').forEach(c => c.onchange = () => { c.checked ? USEL.add(c.dataset.us) : USEL.delete(c.dataset.us); re(); });
   box.querySelectorAll('[data-role]').forEach(b => b.onclick = async e => {
     e.preventDefault(); b.disabled = true;
-    try { const r = await api('setMemberRole', { wallId: w.id, key: b.dataset.role, role: b.dataset.to }); redraw(r.wall); toast(b.dataset.to === 'admin' ? '已設為協助管理' : '已改為一般成員'); }
+    try { const r = await api('setMemberRole', { wallId: w.id, key: b.dataset.role, role: b.dataset.to }); redraw(r.wall); toast(t(b.dataset.to === 'admin' ? 'setManager' : 'setMember')); }
     catch (x) { toast(x.message); b.disabled = false; }
   });
-  $('u-del').onclick = () => armThen($('u-del'), `移除 ${USEL.size} 人？`, async () => {
+  $('u-del').onclick = () => armThen($('u-del'), `${t('removePeople')} ${USEL.size} ${t('people')}?`, async () => {
     $('u-del').disabled = true;
-    try { const n = USEL.size; const r = await api('removeMembers', { wallId: w.id, keys: [...USEL] }); USEL.clear(); redraw(r.wall); toast(`已移除 ${n} 人`); }
+    try { const n = USEL.size; const r = await api('removeMembers', { wallId: w.id, keys: [...USEL] }); USEL.clear(); redraw(r.wall); toast(`${t('deleted')} ${n} ${t('people')}`); }
     catch (x) { toast(x.message); $('u-del').disabled = false; }
   });
 }
@@ -1377,12 +1381,12 @@ function listHtml(w, removable) {
   return w.list.map(g => g.names.length ? `<section class="wall-group">
       <h3><span>${esc(g.name)}</span><small>${g.names.length} 位</small></h3>
       <div class="names">${g.names.map(n => {
-        const lt = `<button type="button" class="lt no-shot" data-letter="${esc(n.name)}" aria-label="寫信給 ${esc(n.name)}" title="寫信給 ${esc(n.name)}">${ICON_LETTER}</button>`;
+        const lt = `<button type="button" class="lt no-shot" data-letter="${esc(n.name)}" aria-label="${t('writeTo')} ${esc(n.name)}" title="${t('writeTo')} ${esc(n.name)}">${ICON_LETTER}</button>`;
         return removable(n)
-          ? `<span class="name mine ${FRESH.has(n.id) ? 'fresh' : ''}"><span>${esc(n.name)}</span>${lt}<button type="button" data-del="${esc(n.id)}" aria-label="刪除 ${esc(n.name)}">×</button></span>`
+          ? `<span class="name mine ${FRESH.has(n.id) ? 'fresh' : ''}"><span>${esc(n.name)}</span>${lt}<button type="button" data-del="${esc(n.id)}" aria-label="${t('deleteName')} ${esc(n.name)}">×</button></span>`
           : `<span class="name ${FRESH.has(n.id) ? 'fresh' : ''}"><span>${esc(n.name)}</span>${lt}</span>`;
       }).join('')}</div>
-    </section>` : `<section class="wall-group empty"><h3><span>${esc(g.name)}</span><small>還沒有名單</small></h3></section>`).join('');
+    </section>` : `<section class="wall-group empty"><h3><span>${esc(g.name)}</span><small>${t('noNames')}</small></h3></section>`).join('');
 }
 
 /** 名字旁的信封：打開「流通神聖的愛」寫信給他，存好後可以傳到他的 LINE */
@@ -1395,9 +1399,9 @@ function bindLetters(scope, wallId) {
 }
 
 function bindRemove(scope, wallId, after) {
-  scope.querySelectorAll('[data-del]').forEach(b => b.onclick = () => armThen(b, '刪除？', async () => {
+  scope.querySelectorAll('[data-del]').forEach(b => b.onclick = () => armThen(b, t('removeQuestion'), async () => {
     b.disabled = true;
-    try { const r = await api('removeName', { wallId, entryId: b.dataset.del }); after(r.wall); toast('已刪除'); }
+    try { const r = await api('removeName', { wallId, entryId: b.dataset.del }); after(r.wall); toast(t('deleted')); }
     catch (e) { toast(e.message); b.disabled = false; }
   }));
 }
@@ -1590,7 +1594,7 @@ function shareSheet(w) {
     <a class="btn" href="${esc(lineShareUrl(inviteText(w)))}">傳邀請文字到 LINE</a>
     <button class="btn" data-ss="copy">複製邀請文字</button>
     <pre class="ss-preview">${esc(inviteText(w))}</pre>
-    <div class="ss-btns"><button class="btn ghost small" data-ss="close">關閉</button></div></div>`;
+    <div class="ss-btns"><button class="btn ghost small" data-ss="close">${t('closeDialog')}</button></div></div>`;
   el.onclick = e => { if (e.target === el || e.target.closest('[data-ss=close]')) el.remove(); };
   el.querySelector('[data-ss=copy]').onclick = () => copyText(inviteText(w), '已複製邀請文字，可以貼到 LINE 群組');
   document.body.appendChild(el);
@@ -1736,9 +1740,9 @@ const shareBar = id => `<div class="share-bar" id="${id}" role="group" aria-labe
 function bindShareBar(id, opts) {
   const bar = $(id); if (!bar) return;
   const run = async (b, fn) => { if (b.disabled) return; b.disabled = true; try { await fn(); } catch (e) { toast(e.message || String(e)); } finally { b.disabled = false; } };
-  bar.querySelector('[data-sb=copy]').onclick = e => run(e.currentTarget, async () => copyText(opts.text(), '已複製，可以貼到記事本或 LINE'));
+  bar.querySelector('[data-sb=copy]').onclick = e => run(e.currentTarget, async () => copyText(opts.text(), t('copyReady')));
   bar.querySelector('[data-sb=shot]').onclick = e => run(e.currentTarget, async () => {
-    const b = e.currentTarget, old = b.innerHTML; b.innerHTML = `${ICON_CAM}<span>產生中…</span>`;
+    const b = e.currentTarget, old = b.innerHTML; b.innerHTML = `${ICON_CAM}<span>${t('imageLoading')}</span>`;
     try { const s = opts.shot(); try { await saveImage(s.el, opts.name()); } finally { s.done && s.done(); } }
     finally { b.innerHTML = old; }
   });
@@ -1775,13 +1779,13 @@ async function saveImage(el, filename) {
     style: { animation: 'none', transition: 'none', margin: '0', boxShadow: 'none' },
     filter: n => !(n.classList && n.classList.contains('no-shot')),
   });
-  if (!blob) throw new Error('無法產生圖片');
+  if (!blob) throw new Error(t('imageFailed'));
   const file = new File([blob], filename, { type: 'image/png' });
   if (!isMobileUA()) {
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-    return toast('已存成圖片');
+    return toast(t('savedImage'));
   }
   if (navigator.canShare && navigator.share) {
     try { if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename }); return; } }
@@ -1794,10 +1798,10 @@ function showSaveSheet(blob, file, filename) {
   r.onload = () => {
     document.querySelectorAll('.save-sheet').forEach(x => x.remove());
     const box = document.createElement('div');
-    box.className = 'save-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '存成圖片');
-    box.innerHTML = `<div class="ss-panel"><p class="ss-tip"><b>長按下面的圖片</b>，選「儲存圖片」或「加入照片」，就會存到手機相簿。</p>
+    box.className = 'save-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', t('saveImage'));
+    box.innerHTML = `<div class="ss-panel"><p class="ss-tip">${t('saveImageTip')}</p>
       <img class="ss-img" alt="${esc(filename)}" src="${r.result}">
-      <div class="ss-btns"><a class="btn small ghost" href="${r.result}" download="${esc(filename)}">下載</a><button type="button" class="btn small send" id="ss-close">關閉</button></div></div>`;
+      <div class="ss-btns"><a class="btn small ghost" href="${r.result}" download="${esc(filename)}">${t('download')}</a><button type="button" class="btn small send" id="ss-close">${t('closeDialog')}</button></div></div>`;
     document.body.appendChild(box);
     const close = () => box.remove();
     box.addEventListener('click', e => { if (e.target === box) close(); });
@@ -1886,7 +1890,7 @@ async function persistCard(card, msg) {
   if (GUEST) { CARD = card; try { localStorage.setItem(GUEST_KEY, JSON.stringify(card)); } catch (e) {} if (msg) toast(msg); return true; }
   CARD = card; cacheSet('card', CARD);
   try { const r = await api('saveCard', { card }); CARD = r.card || card; cacheSet('card', CARD); if (msg) toast(msg); return true; }
-  catch (e) { toast('儲存失敗：' + e.message); return false; }
+  catch (e) { toast(t('saveFailed') + e.message); return false; }
 }
 
 function renderCard() {
@@ -1900,7 +1904,7 @@ function renderCard() {
   if (CARD_MODE === 'edit') {
     const n = CARD_DRAFT.names;
     body = `<label class="field cat-edit"><span>${t('category')}</span><input id="cat-in" maxlength="8" value="${esc(CARD_DRAFT.cat)}"></label>
-      <div class="grid-wrap">${gridDeco(CARD_SEL)}<div class="grid">${n.map((x, i) => `<input class="cell-in" data-ci="${i}" maxlength="20" value="${esc(x)}" placeholder="${t('namePlaceholder')}" aria-label="第 ${i + 1} 格">`).join('')}</div></div>
+      <div class="grid-wrap">${gridDeco(CARD_SEL)}<div class="grid">${n.map((x, i) => `<input class="cell-in" data-ci="${i}" maxlength="20" value="${esc(x)}" placeholder="${t('namePlaceholder')}" aria-label="${t('cell')} ${i + 1}">`).join('')}</div></div>
       <p class="hint">${t('editHint')}</p>
       <div class="actions"><button class="btn small" id="cell-add">${t('addCells')}</button><button class="btn small send" id="edit-save">${t('saveUpdate')}</button><button class="btn small ghost" id="edit-cancel">${t('cancel')}</button></div>`;
   } else if (CARD_MODE === 'paste') {
@@ -1916,13 +1920,13 @@ function renderCard() {
       <textarea class="inp" id="code-in" placeholder="GIA1.…"></textarea>
       <div class="actions"><button class="btn small send" id="code-import">${t('importList')}</button><button class="btn small" id="code-copy">${t('copyCode')}</button><button class="btn small" id="code-link">${t('copyLink')}</button><button class="btn small ghost" id="code-close">${t('close')}</button></div>
       <p class="paste-sub" style="margin-top:14px">${t('syncQuestion')} <a href="move.html#w4" target="_blank" rel="noopener">${t('guide')}</a></p>
-      <div class="sync-row"><input class="inp" id="sync-in" placeholder="例如 ABCD-EFGH-JKLM-NPQR-STUV" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn small send" id="sync-go">${t('restoreList')}</button></div>
-      <p class="hint">你的代碼有 ${code.length} 個字，只會複製，不會公開。</p></div>`;
+      <div class="sync-row"><input class="inp" id="sync-in" placeholder="${t('exampleCode')}" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn small send" id="sync-go">${t('restoreList')}</button></div>
+      <p class="hint">${i18n.language === 'zh' ? '你的代碼有 ' : 'Your code has '}${code.length} ${t('codePrivacy')}</p></div>`;
   } else {
     const slots = d.names.slice(); while (slots.length < 12 || slots.length % 2) slots.push('');
     body = `<div class="seeds" aria-hidden="true">${d.names.map(n => `<span class="seed ${marked.has(n) ? 'f' : ''}"></span>`).join('')}</div>
       <p class="count">${d.names.length ? `${t('prayed')} ${marked.size}／${d.names.length}` : t('emptyDay')}</p>
-      <div class="grid-wrap">${gridDeco(sel)}<div class="grid">${slots.map(n => n ? `<div class="cell ${marked.has(n) ? 'done' : ''}"><button class="mk" data-mark="${esc(n)}" aria-pressed="${marked.has(n)}"><span>${esc(n)}</span>${ON_WALL[n] ? `<span class="wb" title="已放上：${esc(ON_WALL[n].join('、'))}">牆</span>` : ''}</button><button class="lt no-shot" data-letter="${esc(n)}" aria-label="寫信給 ${esc(n)}" title="寫信給 ${esc(n)}">${ICON_LETTER}</button></div>` : `<div class="cell empty-cell" aria-hidden="true"></div>`).join('')}</div></div>
+      <div class="grid-wrap">${gridDeco(sel)}<div class="grid">${slots.map(n => n ? `<div class="cell ${marked.has(n) ? 'done' : ''}"><button class="mk" data-mark="${esc(n)}" aria-pressed="${marked.has(n)}"><span>${esc(n)}</span>${ON_WALL[n] ? `<span class="wb" title="${t('onWalls')}${esc(ON_WALL[n].join('、'))}">${t('wallBadge')}</span>` : ''}</button><button class="lt no-shot" data-letter="${esc(n)}" aria-label="${t('writeTo')} ${esc(n)}" title="${t('writeTo')} ${esc(n)}">${ICON_LETTER}</button></div>` : `<div class="cell empty-cell" aria-hidden="true"></div>`).join('')}</div></div>
       ${d.names.length ? `<p class="hint no-shot">${t('prayedHint')}</p>` : `<p class="empty">${t('emptyHelp')}</p>`}
       <div class="no-shot">
       <div class="actions">
@@ -1951,7 +1955,7 @@ function renderCard() {
 function bindCard() {
   const sel = CARD_SEL, d = CARD.days[sel];
   document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
-    if (CARD_MODE === 'edit') return toast('請先儲存或取消編輯');
+    if (CARD_MODE === 'edit') return toast(t('editFirst'));
     CARD_SEL = +b.dataset.day; CARD_MODE = 'view'; PASTE_PARSED = null; renderCard();
   });
   if ($('imp-ok')) {
@@ -1979,7 +1983,7 @@ function bindCard() {
   on('paste-parse', () => {
     PASTE_TEXT = $('paste-in').value;
     const p = parsePasted(PASTE_TEXT, sel);
-    if (!Object.keys(p).length) return toast('沒有找到名字，請先把文字貼進來');
+    if (!Object.keys(p).length) return toast(t('noPastedNames'));
     PASTE_PARSED = p; renderCard();
   });
   on('paste-back', () => { PASTE_PARSED = null; renderCard(); });
@@ -1990,17 +1994,17 @@ function bindCard() {
   });
   on('card-code', () => { CARD_MODE = 'code'; renderCard(); });
   on('code-close', () => { CARD_MODE = 'view'; renderCard(); });
-  on('code-copy', () => copyText(encodeList(CARD), '已複製名單代碼，貼到 LINE 給同伴'));
-  on('code-link', () => copyText(`https://liff.line.me/${LIFF_ID}?tab=card&import=${encodeList(CARD)}`, '已複製連結，同伴打開就能匯入這份名單'));
+  on('code-copy', () => copyText(encodeList(CARD), t('copiedCode')));
+  on('code-link', () => copyText(`https://liff.line.me/${LIFF_ID}?tab=card&import=${encodeList(CARD)}`, t('copiedLink')));
   on('sync-go', async () => {
     const code = $('sync-in').value.toUpperCase().replace(/[^A-Z2-9]/g, '');
-    if (code.length !== 20) return toast('同步碼是 20 碼英文字母和數字，請再確認一次');
-    const b = $('sync-go'); b.disabled = true; b.textContent = '接回中…';
-    if (!(await claimSync(code, false))) { const x = $('sync-go'); if (x) { x.disabled = false; x.textContent = '接回舊名單'; } }
+    if (code.length !== 20) return toast(t('syncInvalid'));
+    const b = $('sync-go'); b.disabled = true; b.textContent = t('restoring');
+    if (!(await claimSync(code, false))) { const x = $('sync-go'); if (x) { x.disabled = false; x.textContent = t('restoreList'); } }
   });
   on('code-import', async () => {
     const inc = decodeList($('code-in').value);
-    if (!inc) return toast('看不懂這段代碼，請確認是「名單代碼」（GIA1. 開頭）');
+    if (!inc) return toast(t('invalidCode'));
     const r = mergeCard(CARD, inc); CARD_MODE = 'view'; renderCard();
     await persistCard(r.card, r.added ? `已匯入 ${r.added} 個名字` : '這些名字都已經在名單裡了'); renderCard();
   });
@@ -2009,9 +2013,9 @@ function bindCard() {
     shot: () => cardPoster(sel) });
   bindLogin();
   on('mig-ok', () => { MIGRATING = null; renderCard(); });
-  on('old-find', () => { toast('正在找舊代禱卡…'); forceProbeOld(); });
+  on('old-find', () => { toast(t('findOld')); forceProbeOld(); });
   on('old-code', () => { const b = $('card-code'); if (b) { b.click(); setTimeout(() => { const i = $('sync-in'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } }, 300); } });
-  on('card-towall', () => { if (GUEST) return guestLocked('放上代禱牆'); TOWALL = { picked: new Set(), wallId: '', group: '' }; go({ view: 'towall' }); });
+  on('card-towall', () => { if (GUEST) return guestLocked(t('addToWall')); TOWALL = { picked: new Set(), wallId: '', group: '' }; go({ view: 'towall' }); });
 }
 /** 代禱卡存圖：石榴頁首＋這一天的名單＋經文（不含按鈕） */
 function cardPoster(sel) {
@@ -2040,8 +2044,8 @@ async function copyText(text, done) {
   } catch (e) {}
   // 還是不行：打開文字讓人長按全選複製
   document.querySelectorAll('.save-sheet').forEach(x => x.remove());
-  const box = document.createElement('div'); box.className = 'save-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', '複製文字');
-  box.innerHTML = `<div class="ss-panel"><p class="ss-tip"><b>長按下面的文字</b>，選「全選」再「複製」。</p><textarea class="inp" readonly style="min-height:240px">${esc(text)}</textarea><div class="ss-btns"><button type="button" class="btn small send" id="ss-close">關閉</button></div></div>`;
+  const box = document.createElement('div'); box.className = 'save-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', t('copyText'));
+  box.innerHTML = `<div class="ss-panel"><p class="ss-tip">${t('copyTip')}</p><textarea class="inp" readonly style="min-height:240px">${esc(text)}</textarea><div class="ss-btns"><button type="button" class="btn small send" id="ss-close">${t('closeDialog')}</button></div></div>`;
   document.body.appendChild(box);
   box.addEventListener('click', e => { if (e.target === box) box.remove(); });
   box.querySelector('#ss-close').onclick = () => box.remove();
@@ -2372,21 +2376,19 @@ async function autoMigrate() {
 }
 /** 代禱卡還是空的：提供「從這支手機找舊代禱卡」和「用同步碼接回」 */
 function oldHelpNote() {
-  if (GUEST || MIGRATING || PENDING_IMPORT || !CARD || countList(CARD) > 0) return '';   // 還沒登入時先請他登入，不要讓他以為名單不見
+  if (GUEST || MIGRATING || PENDING_IMPORT || !CARD || countList(CARD) > 0) return '';
   let chk = ''; try { chk = localStorage.getItem(OLDCHK_KEY) || ''; } catch (e) {}
-  const asked = PARAMS.has('oldask');
-  const none = asked && chk === 'none';
-  return `<div class="old-help"><p><b>${none ? '這支手機的這個瀏覽器裡，沒有找到舊代禱卡的名單' : '以前用過「金香壇代禱卡」嗎？'}</b><br>${none
-    ? '舊名單存在你當初用舊代禱卡的那個地方（例如 LINE 裡點開的、或 Safari／Chrome）。請在那個地方打開舊網址，或用下面的「同步碼」接回。'
-    : '按下面的按鈕，會到這支手機裡找舊的名單，找到就自動搬過來。'}</p>
-    <div class="actions">${none ? '' : '<button class="btn small send" id="old-find">從這支手機找舊代禱卡</button>'}<button class="btn small" id="old-code">用同步碼接回</button><a class="btn small ghost" href="move.html" target="_blank" rel="noopener">看教學</a></div></div>`;
+  const none = PARAMS.has('oldask') && chk === 'none';
+  return `<div class="old-help"><p><b>${t(none ? 'oldNotFound' : 'oldUsed')}</b><br>${t(none ? 'oldNotFoundHelp' : 'oldFindHelp')}</p>
+    <div class="actions">${none ? '' : `<button class="btn small send" id="old-find">${t('oldFindButton')}</button>`}<button class="btn small" id="old-code">${t('oldUseCode')}</button><a class="btn small ghost" href="move.html" target="_blank" rel="noopener">${t('oldGuide')}</a></div></div>`;
 }
 function migrateNote() {
   if (!MIGRATING) return '';
-  if (MIGRATING.state === 'busy') return `<div class="mig-note busy"><span class="loading" style="padding:0"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span><p><b>正在同步代禱名單…</b><br>請稍等，不用按任何按鈕。</p></div>`;
+  if (MIGRATING.state === 'busy') return `<div class="mig-note busy"><span class="loading" style="padding:0"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span><p><b>${t('syncingList')}</b><br>${t('pleaseWait')}</p></div>`;
   const { added, total } = MIGRATING;
-  if (GUEST) return `<div class="mig-note"><p><b>還差一步：同步到你的 LINE</b><br>${total ? `舊代禱卡的 ${total} 個名字先放在這支手機。` : ''}按下面的按鈕登入 LINE，名單才會存好，換手機也不會不見。</p></div><button class="btn send huge-sync" data-login>同步代禱名單</button>`;
-  return `<div class="mig-note"><div class="ok" aria-hidden="true">✓</div><p><b>代禱名單同步好了</b><br>${total ? `舊代禱卡的 ${total} 個名字都在這裡了${added < total ? `（其中 ${total - added} 個原本就有）` : ''}。` : '舊代禱卡裡沒有找到名字。'}${GUEST ? '' : '以後從 LINE 打開就看得到。'}</p><button class="btn small" id="mig-ok">好</button></div>`;
+  if (GUEST) return `<div class="mig-note"><p><b>${t('syncStep')}</b><br>${total ? (i18n.language === 'en' ? `${total} names from the old card are on this phone. ` : `舊代禱卡的 ${total} 個名字先放在這支手機。`) : ''}${t('syncLogin')}</p></div><button class="btn send huge-sync" data-login>${t('syncButton')}</button>`;
+  const detail = total ? (i18n.language === 'en' ? `${total} names from the old card are here${added < total ? ` (${total - added} were already present)` : ''}. ` : `舊代禱卡的 ${total} 個名字都在這裏了${added < total ? `（其中 ${total - added} 個原本就有）` : ''}。`) : t('noOldNames');
+  return `<div class="mig-note"><div class="ok" aria-hidden="true">✓</div><p><b>${t('syncDone')}</b><br>${detail}${t('viewInLine')}</p><button class="btn small" id="mig-ok">${t('okay')}</button></div>`;
 }
 
 function softRefresh() {
@@ -2421,7 +2423,7 @@ function render() {
     <footer class="page-foot">${isStandalone() ? '' : `<button class="link" id="install-link">${t('install')}</button>`}${GUEST ? `<button class="link" data-login>${t('login')}</button>` : `<button class="link" onclick="myDataFlow()">${t('personal')}</button>`}</footer>
     ${TAB === 'new' && !GUEST ? `<div class="dock"><div class="inner"><button class="btn send" id="send">${ICON_SEND}${t('send')}</button></div></div>` : ''}`);
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
-    if (TAB === 'card' && CARD_MODE === 'edit' && b.dataset.tab !== 'card') return toast('請先儲存或取消編輯');
+    if (TAB === 'card' && CARD_MODE === 'edit' && b.dataset.tab !== 'card') return toast(t('editFirst'));
     if (b.dataset.tab === 'admin') { WSEL.clear(); WSELECTING = false; return go({ view: 'admin' }); }
     if (b.dataset.tab === 'mine') { WSEL.clear(); WSELECTING = false; return go({ view: 'mine' }); }
     TAB = b.dataset.tab; render(); if (!PARAMS.has('notour')) maybeStartTour();
