@@ -621,7 +621,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, language: navigator.
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.18.1';
+const APP_VERSION = '1.18.2';
 const APP_DATE = '2026/12/05';
 function updateVersionLabel() { document.documentElement.style.setProperty('--app-ver', JSON.stringify(`${t('title')} v${APP_VERSION} (${APP_DATE})`)); }
 updateVersionLabel();
@@ -1021,7 +1021,7 @@ async function demoApi(action, d) {
 /* ================= 登入與後端 ================= */
 const SESSION_KEY = 'pw.session';
 const getSession = () => { try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return s && s.expires > Date.now() + 60000 ? s : null; } catch (e) { return null; } };
-const setSession = s => { try { if (s) { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: s.token, expires: s.expires })); localStorage.setItem('pw.ever', '1'); } else localStorage.removeItem(SESSION_KEY); } catch (e) {} };
+const setSession = s => { try { if (s) { localStorage.setItem(SESSION_KEY, JSON.stringify({ token: s.token, expires: s.expires })); localStorage.setItem('pw.ever', '1'); localStorage.removeItem('pw.autologin'); } else localStorage.removeItem(SESSION_KEY); } catch (e) {} };
 const CACHE_OK = !DEMO;
 const cacheGet = k => { if (!CACHE_OK) return null; try { return JSON.parse(localStorage.getItem('pw.c.' + k) || 'null'); } catch (e) { return null; } };
 const cacheSet = (k, v) => { if (!CACHE_OK) return; try { localStorage.setItem('pw.c.' + k, JSON.stringify(v)); } catch (e) {} };
@@ -1110,7 +1110,7 @@ async function loginNow(tab) {
   toast(t('goLine'));
   if (!WEB_LOGIN) await loadLoginConfig();
   try { sessionStorage.removeItem('pw.logintry'); } catch (e) {}   // 使用者自己按的：重新計算
-  LOGGING_IN = false;
+  LOGGING_IN = false; USER_LOGIN = true;
   if (WEB_LOGIN || IN_LINE_APP) return doLogin({ login: '1', tab: tab || TAB || 'card' });
   LIFF_READY.then(() => doLogin({ login: '1', tab: tab || TAB || 'card' })).catch(() => loginFailed());
 }
@@ -1158,8 +1158,25 @@ function externalUrl(extra) {
   u.searchParams.set('login', '1'); u.searchParams.set('openExternalBrowser', '1');
   return u.toString();
 }
+/* 防止「網頁 ↔ LINE 一直切換」：手機上 LINE 自動登入回來時，常會開成「新的分頁／新的視窗」，
+   分頁自己的計數（sessionStorage）每次都歸零，擋不住。改用整個瀏覽器共用的紀錄：3 分鐘內自動登入 2 次都沒成功，
+   就不再自動跳，改顯示說明頁讓使用者自己按（照 LINE 官方建議，再登入時關掉自動登入 disable_auto_login）。 */
+const LOOP_KEY = 'pw.autologin';
+let USER_LOGIN = false;   // 使用者自己按的登入（不算自動）
+const loginStarts = () => { try { return (JSON.parse(localStorage.getItem(LOOP_KEY) || '[]') || []).filter(x => Date.now() - x < 180e3); } catch (e) { return []; } };
+const loginLooping = () => loginStarts().length >= 2;
+function noteLoginStart() { try { localStorage.setItem(LOOP_KEY, JSON.stringify(loginStarts().concat(Date.now()).slice(-6))); } catch (e) {} }
+function clearLoginStarts() { try { localStorage.removeItem(LOOP_KEY); } catch (e) {} }
+let LOOP_REPORTED = false;
+function reportLoop(where) {   // 記一筆到後端「診斷」，方便知道是哪種手機／瀏覽器
+  if (LOOP_REPORTED) return; LOOP_REPORTED = true;
+  try { fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'diag', kind: 'loginLoop', where, ua: navigator.userAgent.slice(0, 300), url: location.pathname + location.search.slice(0, 120), n: loginStarts().length }), keepalive: true }); } catch (e) {}
+}
 function doLogin(extra) {
   if (LOGGING_IN) return;              // 同一頁只登入一次（避免同時好幾個地方都要求登入，把次數算錯）
+  const user = USER_LOGIN; USER_LOGIN = false;
+  if (!user && loginLooping()) { reportLoop('auto'); return loginFailed('loop'); }
+  noteLoginStart();
   if (LIFF_OK && liff.isInClient && liff.isInClient()) { LOGGING_IN = true; liff.login(); return; }
   let n = 0;
   try { n = +sessionStorage.getItem('pw.logintry') || 0; sessionStorage.setItem('pw.logintry', String(n + 1)); } catch (e) {}
@@ -1192,6 +1209,7 @@ function webLogin(extra) {
   const back = new URL(cleanHref(extra)); ['openExternalBrowser', 'pwl'].forEach(k => back.searchParams.delete(k));
   try { localStorage.setItem('pw.wl.state', state); localStorage.setItem('pw.wl.back', back.toString()); localStorage.setItem('pw.ho', ho); } catch (e) {}
   const q = new URLSearchParams({ response_type: 'code', client_id: '2012412693', redirect_uri: WEB_REDIRECT, state, scope: 'openid profile', nonce });
+  if (loginStarts().length >= 2) q.set('disable_auto_login', 'true');   // 自動登入剛失敗過：改用 LINE 的登入畫面（按「繼續」或掃 QR），不再跳 App
   const url = 'https://access.line.me/oauth2/v2.1/authorize?' + q;
   if (STANDALONE) {
     // 主畫面 App：在 LINE 確認後會回到 Safari，不會回到這裡 → 這裡等 Safari 把通行證寄放好再領回來
@@ -1263,6 +1281,7 @@ function loginFailed(reason, detail) {
   view(`<section class="solo"><div class="msg-card move-card">
     <div class="move-pom">${pomSvg()}</div>
     <h1>${t(reason === 'inapp' ? 'loginUnavailable' : 'loginIncomplete')}</h1>
+    ${reason === 'loop' ? `<p class="big">${t('loginLoopHelp')}</p>` : ''}
     <p>${t('loginListSafe')} ${t(inapp ? 'loginExternalHint' : 'loginLineHint')}</p>
     ${inapp ? `<a class="btn send huge" href="${esc(externalUrl({ tab: 'card' }))}">${t('openBrowser')}</a>
     <p class="muted small" style="margin-top:10px">${t('browserMenuHint')}</p>

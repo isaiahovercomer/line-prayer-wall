@@ -52,6 +52,7 @@ function doPost(e) {
     if (req.action === 'loginConfig') return json({ ok: true, webLogin: !!channelSecret() });
     if (req.action === 'lineCode') return json({ ok: true, ...webLoginExchange(req.code, req.redirectUri, req.handoff) });
     if (req.action === 'handoff') return json({ ok: true, ...takeHandoff(req.id) });
+    if (req.action === 'diag') return json({ ok: true, ...logDiag(req) });
     MEMO = ['boot', 'wall', 'listWalls', 'getCard', 'adminOverview', 'myData', 'me'].indexOf(req.action) >= 0 ? {} : null;
     // 有平台自己的通行證就用通行證（60 天有效），否則向 LINE 驗證 ID token
     // 用舊同步碼接回名單可以不登入（和舊站一樣，知道 20 碼同步碼才讀得到那一份）
@@ -835,4 +836,17 @@ function webLoginExchange(code, redirectUri, handoff) {
   const session = createSession(user);
   if (handoff && HANDOFF_RE.test(String(handoff))) CacheService.getScriptCache().put('ho_' + handoff, JSON.stringify(session), 600);
   return session;
+}
+
+/* ================= 診斷紀錄（登入一直來回跳之類的狀況，前端會記一筆；只存時間、種類、瀏覽器資訊，最多 1000 筆） ================= */
+function logDiag(req) {
+  try {
+    const ss = SpreadsheetApp.getActive();
+    let sh = ss.getSheetByName('診斷');
+    if (!sh) { sh = ss.insertSheet('診斷'); sh.appendRow(['時間', '種類', '位置', '次數', '網址', '瀏覽器']); sh.setFrozenRows(1); }
+    const cut = v => { const x = String(v == null ? '' : v).slice(0, 300); return /^[=+\-@]/.test(x) ? "'" + x : x; };   // 不讓別人寫進公式
+    sh.appendRow([new Date(), cut(req.kind).slice(0, 30), cut(req.where).slice(0, 30), Number(req.n) || 0, cut(req.url).slice(0, 150), cut(req.ua)]);
+    if (sh.getLastRow() > 1001) sh.deleteRows(2, sh.getLastRow() - 1001);
+  } catch (e) {}
+  return {};
 }

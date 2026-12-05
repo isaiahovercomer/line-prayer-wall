@@ -6,7 +6,7 @@
 - 搬家教學：https://praywall.pages.dev/move
 - LIFF ID `2012412693-LFVpYPMf`，在 LINE Login channel「活動報名」`2012412693`（Provider CITC）
   - LINE Login 的 Callback URL 已加 `https://praywall.pages.dev/`（網頁版 LINE Login 用）
-- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 10 版**（11-26）
+- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 11 版**（12-05）
   - 網頁應用程式網址 `https://script.google.com/macros/s/AKfycbzftHK_A8R2ZggkERNxaZV2tahMPvc3nNjHj5YiRt3zjenPhrnujr43Ko49A8StzGky6w/exec`
   - 指令碼屬性 `LINE_CHANNEL_SECRET`（使用者自己在總管理頁貼的，網頁登入要用）、`OLD_FB_KEY`（舊站公開金鑰，自動抓）
 - 試算表 `1VFTybOGvUi2nela3RJkbXl44PN1IMbQaRmUoHRW75cU`：代禱牆、代禱名單、發布者（使用者 = 總管理者）、代禱卡、參與紀錄、舊代禱卡、隱藏的 登入
@@ -69,6 +69,10 @@
   - 啟動時 `loadLoginConfig()` 改成背景跑，不讓畫面等 Google
   - `liffReturnFailed()`：萬一還是 LIFF 登入回來沒接上，自動改用網頁版 LINE Login 再登入一次，不再直接顯示錯誤頁
 - 測試：`tests/login-matrix.py`（12 種瀏覽器 × 7 種入口 × 後端正常／很慢／失敗／舊紀錄，210 種全部登入成功、LIFF 400 為 0；舊版在「很慢／失敗」時會失敗，可重現）
+- 12-05 下午追加（v1.18.2，後端第 11 版）：有人回報「網頁跟 LINE 無限循環切換」。LINE 自動登入失敗時會把人送回原網頁（常是新分頁／新視窗），分頁自己的次數（sessionStorage）歸零擋不住 → 一直自動登入。
+  - 改用整個瀏覽器共用的紀錄 `pw.autologin`：3 分鐘內自動登入 2 次沒成功就停，顯示說明頁（`loginFailed('loop')`），使用者按「再試一次」時加 `disable_auto_login=true`（LINE 官方建議）；登入成功（`setSession`）就清掉
+  - 停下來時記一筆到試算表「診斷」工作表（`diag`，時間／種類／網址／瀏覽器），可看出是哪種手機
+  - 測試：`tests/login-loop.py`
 
 ## 還沒做／待確認
 - 真機確認：在 LINE 聊天室點 praywall.pages.dev 能自動登入；從手機瀏覽器按「同步代禱名單」能打開 LINE 並同步
