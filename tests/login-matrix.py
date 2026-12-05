@@ -78,7 +78,7 @@ def run(b, un, en, cfg):
         return r.abort()
     kw={'viewport':{'width':390,'height':844},'locale':'zh-TW'}
     if ua: kw['user_agent']=ua
-    c=b.new_context(**kw); c.route('**/*',router)
+    kw['service_workers']='block'; c=b.new_context(**kw); c.route('**/*',router)
     init="try{localStorage.setItem('pw.tour.card','1');localStorage.setItem('pw.tour','99');localStorage.setItem('pw.oldchk','1');"
     if cfg=='手機留舊紀錄': init+="if(!localStorage.getItem('pw.x')){localStorage.setItem('pw.x','1');localStorage.setItem('pw.weblogin','0');localStorage.setItem('pw.weblogin.at',String(Date.now()));}"
     c.add_init_script(init+"}catch(e){}")
@@ -99,8 +99,8 @@ def run(b, un, en, cfg):
         st=state()
     c.close()
     badh1 = any(k in (st.get('h1') or '') for k in ['沒有完成','無法','打不開'])
-    ok = (st.get('sess') or st.get('lineapp')) and log['liff400']==0 and not badh1 and not errs and log['nav']<14
-    res = '已登入' if st.get('sess') else ('交給LINE App' if st.get('lineapp') else (st.get('h1') or st.get('err') or '?'))
+    ok = (st.get('sess') or st.get('lineapp') or log['toLineApp']>0) and log['liff400']==0 and not badh1 and not errs and log['nav']<14
+    res = '已登入' if st.get('sess') else ('交給LINE App' if (st.get('lineapp') or log['toLineApp']) else (st.get('h1') or st.get('err') or '?'))
     return ok, f"{un:14}|{en:10}|{cfg:6}| {res}{' (按了登入)' if pressed else ''} | 網頁授權{log['authorize']} LIFF登入{log['liffret']} 400:{log['liff400']} 導頁{log['nav']} {errs[:1] if errs else ''}"
 part=int(sys.argv[1]); nparts=int(sys.argv[2])
 jobs=[]

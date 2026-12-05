@@ -610,6 +610,9 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
   }
+  .ho-done { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 60; background: #fffdf8; border: 2px solid var(--pom, #A23538); border-radius: 18px 18px 18px 4px; padding: 14px 16px; box-shadow: 0 8px 28px rgba(42,37,35,.18); font-size: 17px; line-height: 1.6; }
+  .ho-done p { margin: 0 0 10px; }
+  .ho-done .btn { width: 100%; }
 </style>
 </head>
 <body>
@@ -621,7 +624,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, language: navigator.
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.18.2';
+const APP_VERSION = '1.19.0';
 const APP_DATE = '2026/12/05';
 function updateVersionLabel() { document.documentElement.style.setProperty('--app-ver', JSON.stringify(`${t('title')} v${APP_VERSION} (${APP_DATE})`)); }
 updateVersionLabel();
@@ -1054,6 +1057,7 @@ async function main() {
     if (PARAMS.has('install')) return installFlow();
     if (!DEMO && isWebLoginReturn()) return webLoginReturn();
     if (await probeOldSite()) return;
+    if (!DEMO && MOBILE_EXT && !getSession()) { if (await claimPendingHandoff() === 'redirect') return; }   // 剛從 LINE App 確認回來
     if (!DEMO && !getSession() && !IN_LIFF_UA && !PARAMS.has('code')) loadLoginConfig();   // 背景確認就好，不要讓畫面等 Google（預設就用網頁版登入）
     // 在 LINE 聊天室點開的「LINE 內建瀏覽器」（不是 LIFF 視窗）：LIFF 的登入在這裡會出現 400 錯誤，
     // 有網頁版 LINE Login 就直接用（在 LINE 裡會自動登入，不用按）；沒有就先試著改用 LIFF 網址打開
@@ -1088,6 +1092,7 @@ async function main() {
       }
       if (getSession()) { try { sessionStorage.removeItem('pw.logintry'); sessionStorage.removeItem('pw.liffhop'); } catch (e) {} }
     }
+    if (!DEMO && IN_LIFF_UA && !PARAMS.has('liff.state') && /^[A-Za-z0-9]{20,48}$/.test(PARAMS.get('ho') || '')) giveHandoff(PARAMS.get('ho'));
     const wallId = PARAMS.get('wall') || (DEMO && ['wall', 'invite'].includes(PARAMS.get('demo')) ? 'W1' : '');
     const shareId = PARAMS.get('share');
     if (PARAMS.has('mydata')) await myDataFlow();
@@ -1176,6 +1181,12 @@ function doLogin(extra) {
   if (LOGGING_IN) return;              // 同一頁只登入一次（避免同時好幾個地方都要求登入，把次數算錯）
   const user = USER_LOGIN; USER_LOGIN = false;
   if (!user && loginLooping()) { reportLoop('auto'); return loginFailed('loop'); }
+  if (MOBILE_EXT) {
+    // 手機的一般瀏覽器／主畫面 App：不用網頁版 LINE 登入（iPhone 常變成要打帳號密碼的畫面，聖徒會怕、也不記得密碼）。
+    // 改成「打開 LINE App 確認」：LINE 裏本來就登入了，確認後這裏自動接上。只在使用者自己按的時候才跳 LINE。
+    if (!user) { GUEST = true; return guestFlow(); }
+    return lineAppLogin(extra);
+  }
   noteLoginStart();
   if (LIFF_OK && liff.isInClient && liff.isInClient()) { LOGGING_IN = true; liff.login(); return; }
   let n = 0;
@@ -1219,26 +1230,65 @@ function webLogin(extra) {
   }
   location.href = url;
 }
+/* 用 LINE App 登入：打開 LINE 裏的代禱卡（網址帶一次性代碼 ho），LINE 裏自動登入後把通行證寄放在後端，
+   這裏（Safari、Chrome、主畫面 App）每隔幾秒去領；回到這個畫面時也會馬上領。 */
+function lineAppLogin(extra) {
+  const ho = randId(28);
+  const back = new URL(cleanHref(extra)); ['openExternalBrowser', 'pwl'].forEach(k => back.searchParams.delete(k));
+  try { localStorage.setItem('pw.ho', ho); localStorage.setItem('pw.ho.at', String(Date.now())); localStorage.setItem('pw.ho.back', back.toString()); } catch (e) {}
+  const u = new URL(liffOpenUrl()); u.searchParams.set('ho', ho);
+  if (extra && extra.tab && !u.searchParams.has('wall')) u.searchParams.set('tab', extra.tab);
+  const w = window.open(u.toString(), '_blank');
+  if (!w) { location.href = u.toString(); return; }
+  return waitHandoff(ho, back.toString());
+}
+/** 剛才按過「用 LINE 登入」、還沒領到通行證（例如 LINE 回來時這一頁重新整理過）：一打開就先領一次 */
+async function claimPendingHandoff() {
+  let ho = '', at = 0, back = '';
+  try { ho = localStorage.getItem('pw.ho') || ''; at = +localStorage.getItem('pw.ho.at') || 0; back = localStorage.getItem('pw.ho.back') || ''; } catch (e) {}
+  if (!ho || Date.now() - at > 15 * 60e3) return false;
+  try {
+    const j = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'handoff', id: ho }) }).then(r => r.json());
+    if (j.ok && j.session && j.session.token) {
+      setSession(j.session); try { ['pw.ho', 'pw.ho.at', 'pw.ho.back'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+      if (back && back.startsWith(WEB_REDIRECT) && back !== location.href) { location.replace(back); return 'redirect'; }
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+/** 在 LINE 裏：替剛才按「用 LINE 登入」的瀏覽器／主畫面 App 寄放通行證，並告訴使用者可以回去了 */
+async function giveHandoff(ho) {
+  try { const u = new URL(location.href); u.searchParams.delete('ho'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {}
+  try { await api('putHandoff', { id: ho }); } catch (e) { return; }
+  const d = document.createElement('div');
+  d.className = 'ho-done';
+  d.innerHTML = `<p><b>${t('handoffDoneTitle')}</b><br>${t('handoffDoneText')}</p><button class="btn small" type="button">${t('handoffStay')}</button>`;
+  d.querySelector('button').onclick = () => d.remove();
+  document.body.appendChild(d);
+}
 function waitHandoff(ho, back) {
   LOGGING_IN = false;
   view(`<section class="solo"><div class="msg-card move-card"><div class="move-pom">${pomSvg()}</div>
-    <h1>${t('loginInLine')}</h1>
-    <p>${t('loginHandoff')}</p>
+    <h1>${t(MOBILE_EXT ? 'loginInLineApp' : 'loginInLine')}</h1>
+    <p>${t(MOBILE_EXT ? 'loginInLineAppText' : 'loginHandoff')}</p>
+    ${MOBILE_EXT ? `<a class="btn ghost" href="${esc(liffOpenUrl() + '&ho=' + ho)}" target="_blank" rel="noopener" style="margin-bottom:10px">${t('openLine')}</a>` : ''}
     ${loading()}
     <button class="btn send huge" id="ho-check">${t('loginChecked')}</button>
     <button class="btn ghost" id="ho-again" style="margin-top:10px">${t('loginAgain')}</button></div></section>`);
   let done = false, n = 0;
   const check = async () => {
     if (done) return;
+    if (getSession()) { done = true; location.replace(back); return; }   // Android 主畫面 App 和 Chrome 共用資料：在別處登入好了就直接用
     try {
       const j = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'handoff', id: ho }) }).then(r => r.json());
-      if (j.ok && j.session && j.session.token) { done = true; setSession(j.session); try { localStorage.removeItem('pw.ho'); } catch (e) {} location.replace(back); }
+      if (j.ok && j.session && j.session.token) { done = true; setSession(j.session); try { ['pw.ho', 'pw.ho.at', 'pw.ho.back'].forEach(k => localStorage.removeItem(k)); } catch (e) {} location.replace(back); }
     } catch (e) {}
   };
   const timer = setInterval(() => { if (++n > 240 || done) return clearInterval(timer); if (document.visibilityState === 'visible') check(); }, 2500);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   $('ho-check').onclick = () => { toast(t('checking')); check().then(() => { if (!done) toast(t('loginPending')); }); };
-  $('ho-again').onclick = () => { done = true; clearInterval(timer); webLogin({ tab: 'card' }); };
+  $('ho-again').onclick = () => { done = true; clearInterval(timer); MOBILE_EXT ? lineAppLogin({ tab: 'card' }) : webLogin({ tab: 'card' }); };
 }
 const isWebLoginReturn = () => /^pw/.test(PARAMS.get('state') || '') && !PARAMS.has('liffClientId') && (PARAMS.has('code') || PARAMS.has('error'));
 async function webLoginReturn() {
@@ -1300,7 +1350,7 @@ function guestNote() {
   if (OPENED_IN_LINE || empty) return `<div class="guest-note login-first">
     <p><b>${t(OPENED_IN_LINE ? 'guestOpenLine' : STANDALONE ? 'guestStandalone' : 'guestBrowser')}</b><br>${t('guestExplanation')}</p>
     <button class="btn send huge-sync" data-login>${t('guestSignIn')}</button>
-    ${STANDALONE ? '' : `<div class="actions"><a class="btn small" href="${esc(liffOpenUrl())}">${t('openLine')}</a></div>`}</div>`;
+    <div class="actions"><a class="btn small" href="${esc(liffOpenUrl())}" target="_blank" rel="noopener">${t('openLine')}</a></div></div>`;
   return `<div class="guest-note"><p><b>${t('guestLocal')}</b> ${t('guestLocalHelp')}</p>
     <div class="actions"><button class="btn small send" data-login>${t('login')}</button><a class="btn small" href="${esc(liffOpenUrl())}">${t('openLine')}</a></div></div>`;
 }

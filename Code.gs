@@ -62,6 +62,10 @@ function doPost(e) {
     const viaIdToken = !guest && !(req.session && req.action !== 'session') && req.action !== 'session';
     switch (req.action) {
       case 'session':     out = { ok: true, ...createSession(user) }; break;
+      case 'putHandoff':  // 在 LINE 裏替剛才的瀏覽器／主畫面 App 寄放通行證（10 分鐘內領走，領一次就沒了）
+        if (guest || !HANDOFF_RE.test(String(req.id || ''))) throw new Error('代碼不正確');
+        CacheService.getScriptCache().put('ho_' + req.id, JSON.stringify(createSession(user)), 600);
+        out = { ok: true }; break;
       case 'logout':      deleteSession(req.session); out = { ok: true }; break;
       case 'boot':        out = { ok: true, me: { userId: user.userId, displayName: user.displayName, isAdmin: isPublisher(user.userId) }, created: listWalls(user), ...getCard(user) }; break; // 首頁一次拿齊：created＝我建立的，walls＝我參與的
       case 'me':          out = { ok: true, userId: user.userId, displayName: user.displayName, isAdmin: isPublisher(user.userId) }; break;

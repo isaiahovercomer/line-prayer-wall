@@ -6,7 +6,7 @@
 - 搬家教學：https://praywall.pages.dev/move
 - LIFF ID `2012412693-LFVpYPMf`，在 LINE Login channel「活動報名」`2012412693`（Provider CITC）
   - LINE Login 的 Callback URL 已加 `https://praywall.pages.dev/`（網頁版 LINE Login 用）
-- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 11 版**（12-05）
+- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 12 版**（12-05）
   - 網頁應用程式網址 `https://script.google.com/macros/s/AKfycbzftHK_A8R2ZggkERNxaZV2tahMPvc3nNjHj5YiRt3zjenPhrnujr43Ko49A8StzGky6w/exec`
   - 指令碼屬性 `LINE_CHANNEL_SECRET`（使用者自己在總管理頁貼的，網頁登入要用）、`OLD_FB_KEY`（舊站公開金鑰，自動抓）
 - 試算表 `1VFTybOGvUi2nela3RJkbXl44PN1IMbQaRmUoHRW75cU`：代禱牆、代禱名單、發布者（使用者 = 總管理者）、代禱卡、參與紀錄、舊代禱卡、隱藏的 登入
@@ -73,6 +73,16 @@
   - 改用整個瀏覽器共用的紀錄 `pw.autologin`：3 分鐘內自動登入 2 次沒成功就停，顯示說明頁（`loginFailed('loop')`），使用者按「再試一次」時加 `disable_auto_login=true`（LINE 官方建議）；登入成功（`setSession`）就清掉
   - 停下來時記一筆到試算表「診斷」工作表（`diag`，時間／種類／網址／瀏覽器），可看出是哪種手機
   - 測試：`tests/login-loop.py`
+
+## 12-05 傍晚：手機瀏覽器／主畫面 App 改成「用 LINE App 登入」（v1.19.0，後端第 12 版）
+- 回報：iPhone Safari 按「登入 LINE」出現 LINE 的帳號密碼頁（自動登入沒作用），聖徒不記得密碼、也會怕被盜；主畫面 App 也登不進去，而且沒有「在 LINE 裏打開」
+- 做法（`MOBILE_EXT`＝手機上不在 LINE 裏的瀏覽器，含主畫面 App）：
+  - 按登入 → `lineAppLogin()`：開 `liff.line.me/…?ho=一次性代碼`（LINE App 裏本來就登入）→ LINE 裏 `giveHandoff()` 呼叫後端 `putHandoff` 寄放通行證（10 分鐘）＋顯示「✓ 登入好了，回到剛才的畫面」
+  - 原畫面 `waitHandoff()` 每 2.5 秒＋回到畫面時去領（`handoff`）；彈出視窗被擋、整頁跳走的情況，下次打開時 `claimPendingHandoff()` 會領
+  - 手機上不再自動跳登入（`doLogin` 非使用者按的 → 顯示「這支手機」的代禱卡＋登入按鈕）
+  - 主畫面 App 也顯示「在 LINE 裏打開」
+  - LINE 內建瀏覽器仍用網頁版 LINE Login（在 LINE 裏會自動登入）；電腦仍用網頁版（可掃 QR）
+- 測試：`tests/login-lineapp.py`（iPhone Safari／主畫面 App／Android Chrome／登入過／彈出視窗被擋）
 
 ## 還沒做／待確認
 - 真機確認：在 LINE 聊天室點 praywall.pages.dev 能自動登入；從手機瀏覽器按「同步代禱名單」能打開 LINE 並同步
