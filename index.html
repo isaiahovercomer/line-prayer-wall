@@ -621,8 +621,8 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, language: navigator.
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.18.0';
-const APP_DATE = '2026/12/02';
+const APP_VERSION = '1.18.1';
+const APP_DATE = '2026/12/05';
 function updateVersionLabel() { document.documentElement.style.setProperty('--app-ver', JSON.stringify(`${t('title')} v${APP_VERSION} (${APP_DATE})`)); }
 updateVersionLabel();
 document.title = t('title');
@@ -1054,7 +1054,7 @@ async function main() {
     if (PARAMS.has('install')) return installFlow();
     if (!DEMO && isWebLoginReturn()) return webLoginReturn();
     if (await probeOldSite()) return;
-    if (!DEMO && !getSession() && !IN_LIFF_UA && !PARAMS.has('liff.state') && !PARAMS.has('code')) await loadLoginConfig();
+    if (!DEMO && !getSession() && !IN_LIFF_UA && !PARAMS.has('code')) loadLoginConfig();   // 背景確認就好，不要讓畫面等 Google（預設就用網頁版登入）
     // 在 LINE 聊天室點開的「LINE 內建瀏覽器」（不是 LIFF 視窗）：LIFF 的登入在這裡會出現 400 錯誤，
     // 有網頁版 LINE Login 就直接用（在 LINE 裡會自動登入，不用按）；沒有就先試著改用 LIFF 網址打開
     if (!DEMO && IN_LINE_APP && !getSession() && !PARAMS.has('code')) {
@@ -1073,11 +1073,11 @@ async function main() {
     if (GUEST) return guestFlow();
     if (!DEMO && (!getSession() || PARAMS.has('liff.state'))) {
       // 第一次登入，或 LINE 帶著 liff.state 轉址時，才需要等 LINE 初始化
-      try { await LIFF_READY; } catch (e) { if (PARAMS.has('code')) return loginFailed(); throw e; }
+      try { await LIFF_READY; } catch (e) { if (PARAMS.has('code')) return liffReturnFailed(); throw e; }
       // LINE 帶著 liff.state 時，liff.init 會自己轉到真正的網址；先等一下，不要同時又去登入
       if (PARAMS.has('liff.state') && !liff.isInClient() && !/^\/?$/.test(PARAMS.get('liff.state') || '')) { await new Promise(r => setTimeout(r, 2500)); }
       if (!liff.isLoggedIn() && !getSession()) {
-        if (PARAMS.has('code') || PARAMS.has('error')) return loginFailed('', PARAMS.get('error_description') || t('loginCallback'));   // 剛從 LINE 登入回來卻沒登入成功：不要再自動重登（會一直繞圈）
+        if (PARAMS.has('code') || PARAMS.has('error')) return liffReturnFailed();   // 剛從 LINE 登入回來卻沒登入成功
         doLogin(); return;
       }
       if (liff.isLoggedIn() && !getSession()) {
@@ -1172,14 +1172,15 @@ function doLogin(extra) {
 
 /* ---------- 網頁版 LINE Login（不靠 LIFF；在 LINE 內建瀏覽器裡會自動登入） ---------- */
 const WEB_REDIRECT = 'https://praywall.pages.dev/';
-let WEB_LOGIN = (() => { try { return localStorage.getItem('pw.weblogin') === '1'; } catch (e) { return false; } })();
+// 後端已設定好網頁版登入：預設就用它（不必先等後端回答，Google 慢的時候也不會退回不穩的 LIFF 登入）；只有後端明確說「沒啟用」才關掉
+let WEB_LOGIN = true;   // 舊版可能在手機上留下「沒啟用」的紀錄（當時還沒設定），不再相信它
 async function loadLoginConfig() {
   try {
     const at = +localStorage.getItem('pw.weblogin.at') || 0;
-    if (Date.now() - at < 6 * 3600e3 && localStorage.getItem('pw.weblogin') === '1') return;   // 「還沒啟用」不快取，每次都再問一次
+    if (Date.now() - at < 6 * 3600e3 && localStorage.getItem('pw.weblogin') === '1') return;
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
     const j = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'loginConfig' }), signal: ctl.signal }).then(r => r.json()); clearTimeout(t);
-    WEB_LOGIN = !!(j && j.webLogin);
+    WEB_LOGIN = !(j && j.ok && j.webLogin === false);
     localStorage.setItem('pw.weblogin', WEB_LOGIN ? '1' : '0'); localStorage.setItem('pw.weblogin.at', String(Date.now()));
   } catch (e) {}
 }
@@ -1244,6 +1245,15 @@ async function webLoginReturn() {
     }
     location.replace(back);
   } catch (e) { history.replaceState(null, '', back); loginFailed('', e.message); }
+}
+/* LIFF 登入回來卻沒接上：iPhone 從 Safari 登入時，LINE App 常把人送回「另一個 Safari 分頁」，LIFF 存在原分頁的一次性鑰匙不見了。
+   改用網頁版 LINE Login 自動再登入一次（它的資料存在整個瀏覽器共用的地方，換分頁也接得上），只有還是不行才顯示說明頁。 */
+function liffReturnFailed() {
+  const why = PARAMS.get('error_description') || t('loginCallback');
+  if (PARAMS.has('error') || !WEB_LOGIN || IN_LIFF_UA) return loginFailed('', why);
+  history.replaceState(null, '', cleanHref());
+  LOGGING_IN = false; doLogin();
+  if (!LOGGING_IN) loginFailed('', why);
 }
 function loginFailed(reason, detail) {
   try { sessionStorage.removeItem('pw.logintry'); } catch (e) {}

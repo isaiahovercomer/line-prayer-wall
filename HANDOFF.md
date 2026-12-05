@@ -62,6 +62,14 @@
 - 後端：通行證放 CacheService（`ss_`+token，6 小時），不再每次讀整張「登入」表；`touchMember` 30 分鐘內不重寫「最後開啟」
 - Apps Script 每個請求本身約 1～3 秒（冷啟動更久），這是 Google 那邊的底線；能做的是「先顯示快取、背景更新」
 
+## 12-05 修「LINE 登入沒有完成（LIFF 登入回來沒有接上）」
+- 原因：一般瀏覽器（iPhone Safari、Android Chrome…）要登入時，前端先問後端「網頁版登入開了沒」（`loginConfig`，5 秒逾時）。Google 慢或失敗時就退回 LIFF 登入；LIFF 登入在手機上會跳 LINE App，回來常是另一個分頁，LIFF 的一次性鑰匙不見 → 「登入沒有完成」
+- 修法：
+  - `WEB_LOGIN` 預設就是開（後端早已設好 secret），只有後端明確回 `webLogin:false` 才關；不再相信手機上舊版留下的 `pw.weblogin=0`
+  - 啟動時 `loadLoginConfig()` 改成背景跑，不讓畫面等 Google
+  - `liffReturnFailed()`：萬一還是 LIFF 登入回來沒接上，自動改用網頁版 LINE Login 再登入一次，不再直接顯示錯誤頁
+- 測試：`tests/login-matrix.py`（12 種瀏覽器 × 7 種入口 × 後端正常／很慢／失敗／舊紀錄，210 種全部登入成功、LIFF 400 為 0；舊版在「很慢／失敗」時會失敗，可重現）
+
 ## 還沒做／待確認
 - 真機確認：在 LINE 聊天室點 praywall.pages.dev 能自動登入；從手機瀏覽器按「同步代禱名單」能打開 LINE 並同步
 - 在 LINE 內建瀏覽器裡按「傳代禱牆圖卡」不一定能切到 LINE 小程式（切不過去時可用「傳邀請文字到 LINE」）
