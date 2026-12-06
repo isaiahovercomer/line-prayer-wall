@@ -543,7 +543,7 @@
   .gdeco svg { width: 100%; height: 100%; display: block; overflow: visible; }
   .gdeco.is-pom { width: 54px; height: 54px; }
   .gdeco.g-tl { left: -28px; top: -46px; } .gdeco.g-tr { right: -26px; top: -48px; }
-  .gdeco.g-bl { left: -26px; bottom: -28px; } .gdeco.g-br { right: -22px; bottom: -32px; }
+  .gdeco.g-bl { left: -26px; bottom: -28px; } .gdeco.g-br { right: -18px; bottom: -32px; }
   /* 分隔線：細紅線中間一顆小石榴 */
   .orn { gap: 10px; }
   .orn i, .orn i:last-child { height: 1px; background: var(--bar); opacity: .7; }
@@ -620,12 +620,12 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="i18n.js"></script>
 <script>
-const i18n = PrayerI18n.createI18n({ storage: localStorage, language: navigator.language });
+const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator.languages, language: navigator.language });
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.19.0';
-const APP_DATE = '2026/12/05';
+const APP_VERSION = '1.19.1';
+const APP_DATE = '2026/12/06';
 function updateVersionLabel() { document.documentElement.style.setProperty('--app-ver', JSON.stringify(`${t('title')} v${APP_VERSION} (${APP_DATE})`)); }
 updateVersionLabel();
 document.title = t('title');
