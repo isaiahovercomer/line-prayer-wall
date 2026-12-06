@@ -54,3 +54,13 @@ test('default prayer-day categories and verse reference have English labels', ()
   assert.equal(i18n.t('catFamily'), '家人');
   assert.equal(i18n.t('catColleagues'), '同事(學)');
 });
+
+test('browser language list detects Chinese and defaults other languages to English', () => {
+  const storage = { getItem: () => null };
+  for (const languages of [['zh-TW'], ['zh'], ['zh-Hans'], ['ja-JP', 'zh-HK']])
+    assert.equal(createI18n({ storage, languages, language: 'en-US' }).language, 'zh');
+  for (const languages of [['en-US'], ['ja-JP'], ['ko'], ['fr']])
+    assert.equal(createI18n({ storage, languages, language: 'zh-TW' }).language, 'en');
+  assert.equal(createI18n({ storage, language: 'ja-JP' }).language, 'en');
+  assert.equal(createI18n({ storage: { getItem: () => 'en' }, languages: ['zh-TW'] }).language, 'en');
+});

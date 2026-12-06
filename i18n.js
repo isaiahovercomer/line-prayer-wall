@@ -52,9 +52,10 @@
   Object.assign(I18N.en, { loginLoopHelp: 'We stopped the page from switching back and forth between the browser and LINE. Tap “Open in LINE” below, or tap “Try signing in again” and choose “Continue” on the LINE screen.' });
   Object.assign(I18N.zh, { loginCallback: 'LIFF 登入回來沒有接上', cardTextTitle: '金香壇代禱', emptyListText: '（尚無名單）', verseReference: '撒上十二23', cardLink: '我的代禱卡', foundOnPhone: '在這支手機找到舊代禱卡的' });
   Object.assign(I18N.en, { loginCallback: 'LINE sign-in did not complete.', cardTextTitle: 'Golden Incense Altar prayer', emptyListText: '(No names yet)', verseReference: '1 Samuel 12:23', cardLink: 'My prayer card', foundOnPhone: 'Found on this phone:' });
-  function createI18n({ storage, language } = {}) {
+  function createI18n({ storage, language, languages } = {}) {
     let saved; try { saved = storage && storage.getItem('lang'); } catch (_) {}
-    let current = saved === 'en' || saved === 'zh' ? saved : /^en/i.test(language || '') ? 'en' : 'zh';
+    const preferred = Array.isArray(languages) && languages.length ? languages : [language || ''];
+    let current = saved === 'en' || saved === 'zh' ? saved : preferred.some(lang => /^zh(?:-|$)/i.test(lang)) ? 'zh' : 'en';
     return {
       get language() { return current; },
       translateBackend(message) {
