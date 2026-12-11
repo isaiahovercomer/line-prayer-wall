@@ -624,8 +624,8 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.19.1';
-const APP_DATE = '2026/12/06';
+const APP_VERSION = '1.20.0';
+const APP_DATE = '2026/12/11';
 function updateVersionLabel() { document.documentElement.style.setProperty('--app-ver', JSON.stringify(`${t('title')} v${APP_VERSION} (${APP_DATE})`)); }
 updateVersionLabel();
 document.title = t('title');
@@ -2025,6 +2025,8 @@ function renderCard() {
   const marked = new Set((MARKS[sel] || []).filter(n => d.names.includes(n)));
   const dayNav = `<nav class="days" role="tablist" aria-label="${t('selectPrayerDay')}">${CARD.days.map((x, i) => `<button role="tab" aria-selected="${i === sel}" class="day ${i === sel ? 'on' : ''} ${i === today ? 'today' : ''}" data-day="${i}"><span class="wd">${dayTabLabel(i)}</span><span class="ct">${esc(displayCat(x.cat))}</span></button>`).join('')}</nav>`;
   const pend = SYNC_BUSY && PENDING_FROM === 'old' ? `<div class="import-note"><p><b>${t('importSyncing')}</b></p></div>`
+    : PENDING_IMPORT && PENDING_FROM === 'outreach' && !GUEST ? `<div class="import-note"><p><b>${t('outreachAdding')}</b></p></div>`
+    : PENDING_IMPORT && PENDING_FROM === 'outreach' ? `<div class="import-note"><p><b>${t('outreachLogin')}</b></p></div>${guestNote()}`
     : PENDING_IMPORT ? `<div class="import-note"><p><b>${PENDING_FROM === 'old' ? t('importOld') : PENDING_FROM === 'guest' ? t('importGuest') : t('importReceived')}</b> (${countList(PENDING_IMPORT)} ${t('namesCount')}) ${t('importQuestion')}</p><div class="actions"><button class="btn small send" id="imp-ok">${t('merge')}</button><button class="btn small ghost" id="imp-no">${t('skip')}</button></div></div>` : '';
   let body = '';
   if (CARD_MODE === 'edit') {
@@ -2461,8 +2463,11 @@ async function platformFlow() {
   const imp = PARAMS.get('import') || (/[#&]n=/.test(location.hash) ? location.hash : '');
   if (imp && !PARAMS.has('mv')) { PENDING_IMPORT = decodeList(imp); if (PENDING_IMPORT) TAB = 'card'; }   // mv=1：搬家帶來的，交給自動同步
   if (needMigrate()) { TAB = 'card'; MIGRATING = { state: 'busy' }; }
+  if (PENDING_IMPORT && PARAMS.get('from') === 'outreach') PENDING_FROM = 'outreach';   // 從開展隊平台按「加到代禱卡」來的：登入後直接加進「馬路」，不用再按合併
+  if (PENDING_FROM === 'outreach' && GUEST) try { localStorage.setItem('pw.outreachImport', JSON.stringify(PENDING_IMPORT)); } catch (e) {}   // 還沒登入：先記在手機上，登入回來再加
+  if (!PENDING_IMPORT && !GUEST) try { const o = JSON.parse(localStorage.getItem('pw.outreachImport') || 'null'); if (o && Array.isArray(o.days)) { PENDING_IMPORT = o; PENDING_FROM = 'outreach'; TAB = 'card'; } } catch (e) {}
   if (PENDING_IMPORT && !PENDING_FROM && /[?&]import=/.test(location.search)) PENDING_FROM = 'link';
-  if (['import', 'sync', 'here', 'login', 'mv', 'pwl'].some(k => PARAMS.has(k))) { const q = new URLSearchParams(location.search); ['import', 'sync', 'here', 'login', 'mv', 'pwl', 'openExternalBrowser'].forEach(k => q.delete(k)); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
+  if (['import', 'sync', 'here', 'login', 'mv', 'pwl'].some(k => PARAMS.has(k))) { const q = new URLSearchParams(location.search); ['import', 'sync', 'here', 'login', 'mv', 'pwl', 'from', 'openExternalBrowser'].forEach(k => q.delete(k)); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
   const cached = cacheGet('platform'), cachedCard = cacheGet('card'), cx = cacheGet('cardx');
   const boot = api('boot').then(r => [r.me, { walls: r.created }, r]); // 首頁資料一次拿齊（r.walls 是我參與的代禱牆）
   const manageId = PARAMS.get('manage');
@@ -2474,13 +2479,27 @@ async function platformFlow() {
   if (cached && cached.me && cachedCard) {
     ME = cached.me; WALLS = cached.walls || []; CARD = cachedCard; ON_WALL = (cx && cx.onWall) || {}; JOINED = (cx && cx.walls) || [];
     first();
-    boot.then(res => { const wasAdmin = !!(ME && ME.isAdmin); apply(res); if (!!ME.isAdmin !== wasAdmin && ROUTE.view === 'tabs' && CARD_MODE === 'view') render(); else softRefresh(); return autoMigrate(); }).catch(e => toast(e.message));
+    boot.then(res => { const wasAdmin = !!(ME && ME.isAdmin); apply(res); if (!!ME.isAdmin !== wasAdmin && ROUTE.view === 'tabs' && CARD_MODE === 'view') render(); else softRefresh(); return autoMigrate(); }).then(autoImportOutreach).catch(e => toast(e.message));
     return;
   }
   view(loading());
   apply(await boot);
   first();
-  autoMigrate();
+  autoMigrate().then(autoImportOutreach);
+}
+
+/* 開展隊平台的記名名單按「加到代禱卡」：名字直接加進代禱卡的「馬路」（找不到就放第 7 格），並切到那一天 */
+async function autoImportOutreach() {
+  if (PENDING_FROM !== 'outreach' || !PENDING_IMPORT || GUEST || !CARD) return;
+  try { localStorage.removeItem('pw.outreachImport'); } catch (e) {}
+  const names = [].concat(...PENDING_IMPORT.days.map(d => d.names || []));
+  let i = CARD.days.findIndex(d => d.cat === '馬路'); if (i < 0) i = 6;
+  const inc = blankCardLocal(); inc.days[i].names = names;
+  const m = mergeCard(CARD, inc);
+  PENDING_IMPORT = null; PENDING_FROM = ''; TAB = 'card'; CARD_SEL = i; CARD_MODE = 'view';
+  if (ROUTE.view === 'tabs') render();
+  await persistCard(m.card, m.added ? t('outreachAdded', { cat: displayCat(CARD.days[i].cat), n: m.added }) : t('allAlready'));
+  if (ROUTE.view === 'tabs') render();
 }
 
 /* ---------- 自動同步：舊站帶來的名單＋舊同步碼的雲端名單＋登入前存在這支手機的名單，一次合併到代禱卡，不用再按「合併」 ---------- */

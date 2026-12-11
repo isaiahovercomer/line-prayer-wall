@@ -83,6 +83,9 @@
   }
   Object.assign(I18N.zh, { catFamily: '家人', catRelatives: '親戚', catFriends: '好友', catColleagues: '同事(學)', catNeighbors: '鄰居', catSaints: '聖徒', catStreet: '馬路' });
   Object.assign(I18N.en, { catFamily: 'Family', catRelatives: 'Relatives', catFriends: 'Friends', catColleagues: 'Colleagues/Classmates', catNeighbors: 'Neighbors', catSaints: 'Saints', catStreet: 'Street contacts' });
+  // 從開展隊平台的記名名單加進代禱卡「馬路」
+  Object.assign(I18N.zh, { outreachAdding: '正在把開展的名字加到代禱卡的「馬路」…', outreachAdded: '已加到代禱卡的「{cat}」：{n} 位', outreachLogin: '開展隊平台送來名字，要先用 LINE 登入，才能加到你的代禱卡「馬路」。' });
+  Object.assign(I18N.en, { outreachAdding: 'Adding the outreach names to “Street” on your prayer card…', outreachAdded: 'Added to “{cat}” on your prayer card: {n}', outreachLogin: 'Names were sent from the outreach platform. Log in with LINE first to add them to “Street” on your prayer card.' });
   if (typeof module !== 'undefined' && module.exports) module.exports = { I18N, createI18n };
   else root.PrayerI18n = { I18N, createI18n };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
