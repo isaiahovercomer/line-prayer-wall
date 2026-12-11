@@ -624,7 +624,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.20.0';
+const APP_VERSION = '1.20.1';
 const APP_DATE = '2026/12/11';
 function updateVersionLabel() { document.documentElement.style.setProperty('--app-ver', JSON.stringify(`${t('title')} v${APP_VERSION} (${APP_DATE})`)); }
 updateVersionLabel();
@@ -1092,7 +1092,13 @@ async function main() {
       }
       if (getSession()) { try { sessionStorage.removeItem('pw.logintry'); sessionStorage.removeItem('pw.liffhop'); } catch (e) {} }
     }
-    if (!DEMO && IN_LIFF_UA && !PARAMS.has('liff.state') && /^[A-Za-z0-9]{20,48}$/.test(PARAMS.get('ho') || '')) giveHandoff(PARAMS.get('ho'));
+    // 帶著「ho」打開的：是別的瀏覽器／主畫面 App 請 LINE 幫忙登入。不管這裏是 LIFF 視窗還是 LINE 內建瀏覽器（Android 常是後者），登入好了就寄放通行證
+    const hoIn = PARAMS.get('ho') || '';
+    if (!DEMO && !PARAMS.has('liff.state') && /^[A-Za-z0-9]{20,48}$/.test(hoIn)) {
+      let mine = false; try { mine = localStorage.getItem('pw.ho') === hoIn; } catch (e) {}
+      if (!mine) giveHandoff(hoIn);
+      else diag('ho', 'arrive-same', 'same browser (no LINE app?)');
+    }
     const wallId = PARAMS.get('wall') || (DEMO && ['wall', 'invite'].includes(PARAMS.get('demo')) ? 'W1' : '');
     const shareId = PARAMS.get('share');
     if (PARAMS.has('mydata')) await myDataFlow();
@@ -1173,6 +1179,10 @@ const loginLooping = () => loginStarts().length >= 2;
 function noteLoginStart() { try { localStorage.setItem(LOOP_KEY, JSON.stringify(loginStarts().concat(Date.now()).slice(-6))); } catch (e) {} }
 function clearLoginStarts() { try { localStorage.removeItem(LOOP_KEY); } catch (e) {} }
 let LOOP_REPORTED = false;
+/** 記一筆到後端「診斷」工作表（不含名字或通行證，只有步驟、瀏覽器資訊）：找出哪種手機在哪一步卡住 */
+function diag(kind, where, extra) {
+  try { fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'diag', kind, where: String(where || '').slice(0, 30), ua: (STANDALONE ? '[主畫面] ' : '') + navigator.userAgent.slice(0, 280), url: (extra || '').slice(0, 140), n: 0 }), keepalive: true }); } catch (e) {}
+}
 function reportLoop(where) {   // 記一筆到後端「診斷」，方便知道是哪種手機／瀏覽器
   if (LOOP_REPORTED) return; LOOP_REPORTED = true;
   try { fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'diag', kind: 'loginLoop', where, ua: navigator.userAgent.slice(0, 300), url: location.pathname + location.search.slice(0, 120), n: loginStarts().length }), keepalive: true }); } catch (e) {}
@@ -1236,7 +1246,9 @@ function lineAppLogin(extra) {
   const ho = randId(28);
   const back = new URL(cleanHref(extra)); ['openExternalBrowser', 'pwl'].forEach(k => back.searchParams.delete(k));
   try { localStorage.setItem('pw.ho', ho); localStorage.setItem('pw.ho.at', String(Date.now())); localStorage.setItem('pw.ho.back', back.toString()); } catch (e) {}
-  const u = new URL(liffOpenUrl()); u.searchParams.set('ho', ho);
+  const base = new URL(liffOpenUrl()), u = new URL(base.origin + base.pathname);
+  u.searchParams.set('ho', ho); base.searchParams.forEach((v, k) => u.searchParams.set(k, v));   // ho 放最前面：網址很長時也不會被截掉
+  diag('ho', 'start', 'len=' + u.toString().length);
   if (extra && extra.tab && !u.searchParams.has('wall')) u.searchParams.set('tab', extra.tab);
   const w = window.open(u.toString(), '_blank');
   if (!w) { location.href = u.toString(); return; }
@@ -1260,7 +1272,9 @@ async function claimPendingHandoff() {
 /** 在 LINE 裏：替剛才按「用 LINE 登入」的瀏覽器／主畫面 App 寄放通行證，並告訴使用者可以回去了 */
 async function giveHandoff(ho) {
   try { const u = new URL(location.href); u.searchParams.delete('ho'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {}
-  try { await api('putHandoff', { id: ho }); } catch (e) { return; }
+  diag('ho', 'arrive', (IN_LIFF_UA ? 'LIFF' : IN_LINE_APP ? 'IAB' : 'other') + ' session=' + !!getSession());
+  try { await api('putHandoff', { id: ho }); } catch (e) { diag('ho', 'give-fail', String(e && e.message || e)); return; }
+  diag('ho', 'give-ok');
   const d = document.createElement('div');
   d.className = 'ho-done';
   d.innerHTML = `<p><b>${t('handoffDoneTitle')}</b><br>${t('handoffDoneText')}</p><button class="btn small" type="button">${t('handoffStay')}</button>`;
@@ -1272,7 +1286,7 @@ function waitHandoff(ho, back) {
   view(`<section class="solo"><div class="msg-card move-card"><div class="move-pom">${pomSvg()}</div>
     <h1>${t(MOBILE_EXT ? 'loginInLineApp' : 'loginInLine')}</h1>
     <p>${t(MOBILE_EXT ? 'loginInLineAppText' : 'loginHandoff')}</p>
-    ${MOBILE_EXT ? `<a class="btn ghost" href="${esc(liffOpenUrl() + '&ho=' + ho)}" target="_blank" rel="noopener" style="margin-bottom:10px">${t('openLine')}</a>` : ''}
+    ${MOBILE_EXT ? `<a class="btn ghost" href="${esc(liffOpenUrl().replace('?', '?ho=' + ho + '&'))}" target="_blank" rel="noopener" style="margin-bottom:10px">${t('openLine')}</a>` : ''}
     ${loading()}
     <button class="btn send huge" id="ho-check">${t('loginChecked')}</button>
     <button class="btn ghost" id="ho-again" style="margin-top:10px">${t('loginAgain')}</button></div></section>`);
@@ -1282,7 +1296,7 @@ function waitHandoff(ho, back) {
     if (getSession()) { done = true; location.replace(back); return; }   // Android 主畫面 App 和 Chrome 共用資料：在別處登入好了就直接用
     try {
       const j = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'handoff', id: ho }) }).then(r => r.json());
-      if (j.ok && j.session && j.session.token) { done = true; setSession(j.session); try { ['pw.ho', 'pw.ho.at', 'pw.ho.back'].forEach(k => localStorage.removeItem(k)); } catch (e) {} location.replace(back); }
+      if (j.ok && j.session && j.session.token) { done = true; diag('ho', 'claim-ok'); setSession(j.session); try { ['pw.ho', 'pw.ho.at', 'pw.ho.back'].forEach(k => localStorage.removeItem(k)); } catch (e) {} location.replace(back); }
     } catch (e) {}
   };
   const timer = setInterval(() => { if (++n > 240 || done) return clearInterval(timer); if (document.visibilityState === 'visible') check(); }, 2500);

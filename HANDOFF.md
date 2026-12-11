@@ -83,6 +83,7 @@
   - 主畫面 App 也顯示「在 LINE 裏打開」
   - LINE 內建瀏覽器仍用網頁版 LINE Login（在 LINE 裏會自動登入）；電腦仍用網頁版（可掃 QR）
 - 測試：`tests/login-lineapp.py`（iPhone Safari／主畫面 App／Android Chrome／登入過／彈出視窗被擋）
+- 12-11 補修（Android 主畫面 App 按「我已經登入好了」顯示「還沒收到登入」）：Android 的 LINE 常用「LINE 內建瀏覽器」（UA 沒有 LIFF）打開 liff 網址，舊版只在 LIFF 視窗才寄放通行證 → 永遠收不到。改成任何 LINE 這一側（LIFF 或內建瀏覽器）帶著 `ho` 打開、登入好了就 `giveHandoff`；`ho` 改放網址最前面；各步驟記到「診斷」工作表（kind=ho：start／arrive／give-ok／give-fail／claim-ok）。`tests/login-lineapp.py` 加了「Android LINE 內建瀏覽器」這一側（舊版可重現失敗）
 
 ## 還沒做／待確認
 - 真機確認：在 LINE 聊天室點 praywall.pages.dev 能自動登入；從手機瀏覽器按「同步代禱名單」能打開 LINE 並同步
