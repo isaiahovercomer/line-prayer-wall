@@ -234,12 +234,14 @@ html[lang=en] h1, html[lang=en] h2, html[lang=en] .way > .tag { letter-spacing: 
 <details><summary data-i18n-html="move70">還是不會操作怎麼辦？</summary><p data-i18n-html="move71">請把這一頁傳給小排裡熟悉手機的弟兄姊妹，請他陪你按一次；用<a href="#w1">方法 1</a> 通常只要按兩下。</p></details>
 </section>
 <div class="cta"><a data-i18n-html="move72" href="https://liff.line.me/2012412693-LFVpYPMf?tab=card">打開我的代禱卡</a></div>
-<footer data-i18n-html="move73">我的代禱卡．小區代禱牆　·　<a href="./">praywall.pages.dev</a><br/><span id="app-ver">我的代禱卡．小區代禱牆 v1.20.1（2026/12/11）</span><br/>圖中的 LINE 確認畫面為示意圖，實際畫面依手機而不同。</footer>
+<footer><span data-i18n-html="move73">我的代禱卡．小區代禱牆　·　<a href="./">praywall.pages.dev</a></span><br/><span id="app-ver">我的代禱卡．小區代禱牆 v1.20.2（2026/12/13）</span> · <a data-i18n="overview" href="https://isaiah-hub.pages.dev/" style="color:inherit;text-decoration:underline">網頁總覽</a><br/><span data-i18n="move73b">圖中的 LINE 確認畫面為示意圖，實際畫面依手機而不同。</span></footer>
 </div>
 <script src="i18n.js"></script><script>const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator.languages, language: navigator.language });
 const t = key => i18n.t(key);
 function applyMoveLanguage() {
   i18n.applyI18n(document);
+  const ver = document.getElementById('app-ver'); if (!ver.dataset.zh) ver.dataset.zh = ver.textContent;
+  ver.textContent = i18n.language === 'en' ? ver.dataset.zh.replace(/^.* v(\S+)（(.*)）$/, 'My Prayer Card · Community Prayer Wall v$1 ($2)') : ver.dataset.zh;
   document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
   document.querySelectorAll('[data-frame-key]').forEach(el => { if (el.tagName === 'IMG') el.alt = t(el.dataset.frameKey); else el.textContent = t(el.dataset.frameKey); });
   document.querySelectorAll('.player').forEach(el => { el.querySelector('.phone').setAttribute('aria-label', t('movePhone')); el.querySelector('.nx').textContent = t('moveNext'); el.querySelector('.pp').textContent = t(el.querySelector('.pp').dataset.playing === 'true' ? 'movePause' : 'movePlay'); el.closest('.way-body').querySelector('summary').textContent = t('moveShots'); });
