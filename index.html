@@ -626,8 +626,8 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.20.2';
-const APP_DATE = '2026/12/13';
+const APP_VERSION = '1.21.0';
+const APP_DATE = '2026/12/24';
 function updateVersionLabel() { document.getElementById('app-ver').textContent = `${t('title')} v${APP_VERSION}（${APP_DATE}）`; document.getElementById('app-ver-home').textContent = t('overview'); }
 updateVersionLabel();
 document.title = t('title');
@@ -2207,15 +2207,23 @@ async function shareText(text) {
 }
 
 /* ---------- 從代禱卡放上團體代禱牆 ---------- */
-let TOWALL = { picked: new Set(), wallId: '', group: '' };
+let TOWALL = { picked: new Set(), wallId: '', group: '', all: false };
+/** 可以放名字的代禱牆：我參與的＋我建立的（以前只看「參與」，自己建立的牆反而找不到）；管理員可再展開全部 */
+function toWallChoices() {
+  const seen = new Set(), mine = [];
+  JOINED.concat(WALLS.filter(w => w.mine)).forEach(w => { if (w && w.id && !seen.has(w.id)) { seen.add(w.id); mine.push(w); } });
+  const others = ME && ME.isAdmin ? WALLS.filter(w => !seen.has(w.id)) : [];
+  return { mine: mine.filter(w => w.open), others: others.filter(w => w.open), closed: mine.filter(w => !w.open).length };
+}
 function renderToWall() {
-  const open = JOINED.filter(w => w.open);
+  const ch = toWallChoices();
+  const open = ch.mine.concat(TOWALL.all || ch.others.some(x => x.id === TOWALL.wallId) ? ch.others : []);
   const cardNames = CARD.days.map((d, i) => ({ i, d })).filter(x => x.d.names.length);
   const order = cardNames.sort((a, b) => (a.i === CARD_SEL ? -1 : b.i === CARD_SEL ? 1 : a.i - b.i));
   const w = open.find(x => x.id === TOWALL.wallId);
   view(`<div class="subbar"><button class="back" id="back">‹ ${t('card')}</button><h1>${t('addToWall')}</h1><span></span></div>
-    ${!open.length ? `<section class="card dot"><h2>${t('noAvailableWalls')}</h2>
-        <p class="muted">${t('noAvailableHelp')}</p>
+    ${!open.length && !ch.others.length ? `<section class="card dot"><h2>${t('noAvailableWalls')}</h2>
+        <p class="muted">${t('noAvailableHelp')}${ch.closed ? `<br>${t('closedWallsNote').replace('{n}', ch.closed)}` : ''}</p>
         <button class="btn send" id="to-create">${t('createWall')}</button></section>` : `
     <section class="card dot">
       <h2>${t('chooseNames')} <small>${t('selected')} ${TOWALL.picked.size}</small></h2>
@@ -2225,7 +2233,9 @@ function renderToWall() {
     </section>
     <section class="card">
       <h2>${t('chooseWall')}</h2>
-      <div class="wall-pick">${open.map(x => `<button type="button" data-wp="${esc(x.id)}" aria-pressed="${x.id === TOWALL.wallId}" style="${themeVars(themeOf(x))}"><b>${esc(x.title)}</b><span>${x.total} ${t('friends')}・${x.list.length} ${t('groups')}</span></button>`).join('')}</div>
+      ${open.length ? '' : `<p class="muted">${t('noAvailableWalls')}</p>`}
+      <div class="wall-pick">${open.map(x => `<button type="button" data-wp="${esc(x.id)}" aria-pressed="${x.id === TOWALL.wallId}" style="${themeVars(themeOf(x))}"><b>${esc(x.title)}</b><span>${x.mine ? t('myWallTag') + '・' : ''}${x.total} ${t('friends')}・${x.list.length} ${t('groups')}</span></button>`).join('')}</div>
+      ${ch.others.length && !TOWALL.all && !ch.others.some(x => x.id === TOWALL.wallId) ? `<button type="button" class="btn ghost small" id="tw-all" style="margin-top:12px">${t('showAllWalls').replace('{n}', ch.others.length)}</button>` : ''}
       ${w ? `<p class="step" style="margin-top:16px"><b>${t('groupLabel')}</b>${t('chooseGroup')}</p>
         <div class="group-pick">${w.list.map(g => `<button type="button" data-gp="${esc(g.name)}" aria-pressed="${g.name === TOWALL.group}"><span>${esc(g.name)}</span>${g.names.length ? `<span class="c">${g.names.length}</span>` : ''}</button>`).join('')}</div>` : ''}
     </section>
@@ -2238,6 +2248,7 @@ function renderToWall() {
     document.querySelector('.card h2 small').textContent = `${t('selected')} ${TOWALL.picked.size}`;
   });
   document.querySelectorAll('[data-wp]').forEach(b => b.onclick = () => { TOWALL.wallId = b.dataset.wp; TOWALL.group = ''; const y = scrollY; renderToWall(); scrollTo(0, y); });
+  if ($('tw-all')) $('tw-all').onclick = () => { TOWALL.all = true; const y = scrollY; renderToWall(); scrollTo(0, y); };
   document.querySelectorAll('[data-gp]').forEach(b => b.onclick = () => { TOWALL.group = b.dataset.gp; document.querySelectorAll('[data-gp]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
   $('tw-go').onclick = async () => {
     if (!TOWALL.picked.size) return toast(t('chooseNamesFirst'));
@@ -2247,6 +2258,7 @@ function renderToWall() {
     try {
       const r = await api('addNames', { wallId: TOWALL.wallId, group: TOWALL.group, names: [...TOWALL.picked] });
       const i = JOINED.findIndex(x => x.id === r.wall.id); if (i >= 0) JOINED[i] = { ...JOINED[i], ...r.wall };
+      const k = WALLS.findIndex(x => x.id === r.wall.id); if (k >= 0) WALLS[k] = { ...WALLS[k], ...r.wall, mine: WALLS[k].mine };
       [...TOWALL.picked].forEach(n => { (ON_WALL[n] = ON_WALL[n] || []).includes(r.wall.title) || ON_WALL[n].push(r.wall.title); });
       cacheSet('cardx', { onWall: ON_WALL, walls: JOINED });
       renderToWallDone(r);
