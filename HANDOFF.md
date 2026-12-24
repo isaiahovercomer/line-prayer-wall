@@ -6,7 +6,7 @@
 - 搬家教學：https://praywall.pages.dev/move
 - LIFF ID `2012412693-LFVpYPMf`，在 LINE Login channel「活動報名」`2012412693`（Provider CITC）
   - LINE Login 的 Callback URL 已加 `https://praywall.pages.dev/`（網頁版 LINE Login 用）
-- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 12 版**（12-05）
+- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 13 版**（12-24）
   - 網頁應用程式網址 `https://script.google.com/macros/s/AKfycbzftHK_A8R2ZggkERNxaZV2tahMPvc3nNjHj5YiRt3zjenPhrnujr43Ko49A8StzGky6w/exec`
   - 指令碼屬性 `LINE_CHANNEL_SECRET`（使用者自己在總管理頁貼的，網頁登入要用）、`OLD_FB_KEY`（舊站公開金鑰，自動抓）
 - 試算表 `1VFTybOGvUi2nela3RJkbXl44PN1IMbQaRmUoHRW75cU`：代禱牆、代禱名單、發布者（使用者 = 總管理者）、代禱卡、參與紀錄、舊代禱卡、隱藏的 登入
@@ -87,6 +87,10 @@
 
 ## 12-24 放上代禱牆的選牆清單（v1.21.0）
 - `toWallChoices()`：JOINED（參與）＋ WALLS 裏 `mine` 的（建立）合併去重，只列開放中的；管理員另有「顯示其他代禱牆」（`TOWALL.all`）。修復紀錄寫在 CHANGELOG.md
+
+## 12-24 全面體檢（v1.21.1，後端第 13 版）
+- 測試工具：`tests/audit/`（Node 跑真的 Code.gs＋Playwright 扮成各種使用者），細節見其 README；修了什麼見 CHANGELOG.md
+- 重點：代禱卡存檔改成三方合併（`saveCard(user, card, base)` → `mergeCardEdit`；前端 `BASE_CARD`）；刪除整面牆只限建立者／管理員（`canDelete`）
 
 ## 還沒做／待確認
 - 真機確認：在 LINE 聊天室點 praywall.pages.dev 能自動登入；從手機瀏覽器按「同步代禱名單」能打開 LINE 並同步

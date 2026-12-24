@@ -76,13 +76,13 @@ function doPost(e) {
       case 'setMemberRole': own(); out = { ok: true, wall: setMemberRole(user, req.wallId, req.key, req.role) }; break;
       case 'addNames':    out = { ok: true, ...addNames(user, req.wallId, req.group, req.names, req.cardDay) }; break;
       case 'getCard':     out = { ok: true, ...getCard(user) }; break;
-      case 'saveCard':    out = { ok: true, ...saveCard(user, req.card) }; break;
+      case 'saveCard':    out = { ok: true, ...saveCard(user, req.card, req.base) }; break;
       case 'removeName':  out = { ok: true, wall: removeName(user, req.wallId, req.entryId) }; break;
       case 'createWall':  out = { ok: true, wall: createWall(user, req.wall || {}) }; break;
       case 'listWalls':   out = { ok: true, walls: listWalls(user) }; break;
       case 'updateWall':  own(); out = { ok: true, wall: updateWall(req.wallId, req.wall || {}, user) }; break;
       case 'setOpen':     own(); out = { ok: true, wall: setOpen(req.wallId, !!req.open, user) }; break;
-      case 'deleteWall':  own(); out = { ok: true, removed: deleteWall(req.wallId) }; break;
+      case 'deleteWall':  requireDeleter(user, req.wallId); out = { ok: true, removed: deleteWall(req.wallId) }; break;
       case 'deleteWalls': out = { ok: true, ...deleteWalls(user, req.wallIds) }; break;
       case 'setOpenMany': out = { ok: true, ...setOpenMany(user, req.wallIds, !!req.open) }; break;
       case 'removeNames': out = { ok: true, wall: removeNames(user, req.wallId, req.entryIds) }; break;
@@ -210,6 +210,11 @@ function withLock(fn) {
 function isPublisher(uid) { return rows(SH.PUBLISHERS).some(r => String(r[0]).trim() === uid); }
 function creatorOf(row) { const m = /\((U[0-9a-f]+)\)\s*$/.exec(String(row[W.CREATOR] || '')); return m ? m[1] : ''; }
 function canManage(user, row) { return !!row && (creatorOf(row) === user.userId || isPublisher(user.userId) || memberOf(user.userId, String(row[W.ID])).role === 'admin'); }
+/** 刪除整面代禱牆：只有建立者或管理員（協助管理可以管名單、改設定，但不能刪整面牆；跟前端只對建立者顯示刪除鈕一致） */
+function canDelete(user, row) { return !!row && (creatorOf(row) === user.userId || isPublisher(user.userId)); }
+function requireDeleter(user, wallId) {
+  if (!canDelete(user, findWall(wallId).row)) throw new Error('只有建立這面代禱牆的人可以刪除');
+}
 function requireOwner(user, wallId) {
   const row = findWall(wallId).row;
   if (!canManage(user, row)) throw new Error('只有建立這面代禱牆的人可以管理');
@@ -504,10 +509,33 @@ function getCard(user) {
   return { card, onWall, walls };
 }
 
-function saveCard(user, input) {
-  const card = cleanCard(input);
-  withLock(() => writeCard(user, card));
+/* 存代禱卡。前端會一起送「改之前的樣子」（base）：只套用這次真的改了的部分，
+   同一個人在另一支手機（或從代禱牆勾「加到代禱卡」）剛加的名字不會被舊畫面蓋掉 */
+function saveCard(user, input, base) {
+  const mine = cleanCard(input);
+  if (!base) { withLock(() => writeCard(user, mine)); return { card: mine }; }
+  const b = cleanCard(base);
+  let card;
+  withLock(() => {
+    const cur = readCard(user.userId) || blankCard();
+    card = mergeCardEdit(cur, b, mine);
+    writeCard(user, card);
+  });
   return { card };
+}
+function mergeCardEdit(cur, base, mine) {
+  const out = blankCard();
+  for (let i = 0; i < 7; i++) {
+    const c = cur.days[i], b = base.days[i], m = mine.days[i];
+    const same = b.cat === m.cat && b.names.join('\u0001') === m.names.join('\u0001');
+    if (same) { out.days[i] = { cat: c.cat, names: c.names.slice() }; continue; }   // 這一天沒改：用最新的
+    const bs = new Set(b.names), cs = new Set(c.names), ms = new Set(m.names);
+    const removedByMe = new Set(b.names.filter(n => !ms.has(n)));
+    const names = m.names.filter(n => !(bs.has(n) && !cs.has(n)))                    // 我沒動、但別處刪掉的 → 照別處
+      .concat(c.names.filter(n => !ms.has(n) && !removedByMe.has(n)));               // 別處新加的 → 保留
+    out.days[i] = { cat: m.cat !== b.cat ? m.cat : c.cat, names: names.slice(0, CARD_MAX) };
+  }
+  return out;
 }
 
 /* ---------- 代禱牆成員：只有建立者、總管理者和按「加入」的人看得到名單 ----------
@@ -608,7 +636,7 @@ function deleteWalls(user, ids) {
   ids = (Array.isArray(ids) ? ids : []).map(String);
   const done = [], skipped = [];
   ids.forEach(id => {
-    try { const row = findWall(id).row; if (!canManage(user, row)) { skipped.push(id); return; } deleteWall(id); done.push(id); }
+    try { const row = findWall(id).row; if (!canDelete(user, row)) { skipped.push(id); return; } deleteWall(id); done.push(id); }
     catch (e) { skipped.push(id); }
   });
   return { deleted: done, skipped };

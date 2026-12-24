@@ -614,6 +614,8 @@
   .ho-done { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 60; background: #fffdf8; border: 2px solid var(--pom, #A23538); border-radius: 18px 18px 18px 4px; padding: 14px 16px; box-shadow: 0 8px 28px rgba(42,37,35,.18); font-size: 17px; line-height: 1.6; }
   .ho-done p { margin: 0 0 10px; }
   .ho-done .btn { width: 100%; }
+  /* 裝飾的葉子超出畫面右邊幾 px，手機上會讓整頁可以左右滑動：切掉橫向溢出（clip 不影響 sticky） */
+  html, body { overflow-x: clip; }
 </style>
 </head>
 <body>
@@ -626,7 +628,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.21.0';
+const APP_VERSION = '1.21.1';
 const APP_DATE = '2026/12/24';
 function updateVersionLabel() { document.getElementById('app-ver').textContent = `${t('title')} v${APP_VERSION}（${APP_DATE}）`; document.getElementById('app-ver-home').textContent = t('overview'); }
 updateVersionLabel();
@@ -924,7 +926,13 @@ const verseText = v => `「${v.text}」${v.ref}`;
 const DEFAULT_DESC = '寫下你正在為他禱告的福音朋友，一起同心代禱。';
 
 /* 名字：一行一位，或用頓號、逗號分隔 */
-const splitNames = t => [...new Set(String(t || '').split(/[\n,，、;；]+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean))];
+/** 拆名字：換行、逗號、頓號、分號都算分隔；一行裏用空白隔開的中文名字（每段 2～4 個中文字，例如「周九 吳十」）也拆開，
+    「陳 弟兄」「Mary Lee」這種不拆 */
+const splitNames = t => [...new Set(String(t || '').split(/[\n,，、;；]+/).flatMap(s => {
+  s = s.replace(/[\s\u3000]+/g, ' ').trim();
+  const parts = s.split(' ');
+  return parts.length > 1 && parts.every(p => /^[\u3400-\u9fff]{2,4}$/.test(p)) ? parts : [s];
+}).filter(Boolean))];
 
 /* ================= 預覽模式的範例資料 ================= */
 const demo = {
@@ -2019,10 +2027,13 @@ function cardText(i) {
   const d = CARD.days[i];
   return `${t('cardTextTitle')}｜${dayLabel(i)}－${displayCat(d.cat)}\n${d.names.length ? d.names.map((n, k) => `${k + 1}. ${n}`).join('\n') : t('emptyListText')}\n\n${t('verseReference')}「${cardVerse().text}」\n\n${t('cardLink')}: https://liff.line.me/${LIFF_ID}?tab=card`;
 }
+/* BASE_CARD：最後一次從後端拿到的代禱卡。存檔時一起送去，後端只套用這次改的部分（不會蓋掉別支手機剛加的名字） */
+let BASE_CARD = null, CARD_SAVED_AT = 0;
+const setBaseCard = c => { BASE_CARD = c ? JSON.parse(JSON.stringify(c)) : null; };
 async function persistCard(card, msg) {
   if (GUEST) { CARD = card; try { localStorage.setItem(GUEST_KEY, JSON.stringify(card)); } catch (e) {} if (msg) toast(msg); return true; }
-  CARD = card; cacheSet('card', CARD);
-  try { const r = await api('saveCard', { card }); CARD = r.card || card; cacheSet('card', CARD); if (msg) toast(msg); return true; }
+  CARD = card; cacheSet('card', CARD); CARD_SAVED_AT = Date.now();
+  try { const r = await api('saveCard', BASE_CARD ? { card, base: BASE_CARD } : { card }); CARD = r.card || card; setBaseCard(CARD); cacheSet('card', CARD); if (msg) toast(msg); return true; }
   catch (e) { toast(t('saveFailed') + e.message); return false; }
 }
 
@@ -2497,17 +2508,25 @@ async function platformFlow() {
   if (PENDING_IMPORT && !PENDING_FROM && /[?&]import=/.test(location.search)) PENDING_FROM = 'link';
   if (['import', 'sync', 'here', 'login', 'mv', 'pwl'].some(k => PARAMS.has(k))) { const q = new URLSearchParams(location.search); ['import', 'sync', 'here', 'login', 'mv', 'pwl', 'from', 'openExternalBrowser'].forEach(k => q.delete(k)); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); }
   const cached = cacheGet('platform'), cachedCard = cacheGet('card'), cx = cacheGet('cardx');
+  const bootAt = Date.now();
   const boot = api('boot').then(r => [r.me, { walls: r.created }, r]); // 首頁資料一次拿齊（r.walls 是我參與的代禱牆）
   const manageId = PARAMS.get('manage');
-  const apply = ([me, r, c]) => { ME = me; WALLS = r.walls; CARD = c.card; ON_WALL = c.onWall || {}; JOINED = c.walls || []; cacheSet('platform', { me: ME, walls: WALLS }); cacheSet('card', CARD); cacheSet('cardx', { onWall: ON_WALL, walls: JOINED }); seedWalls(); };
+  const apply = ([me, r, c]) => { ME = me; WALLS = r.walls; if (CARD_SAVED_AT < bootAt) { CARD = c.card; setBaseCard(CARD); }   // 拿到資料前已經存過：保留剛存的，不要被較舊的資料蓋回去
+    ON_WALL = c.onWall || {}; JOINED = c.walls || []; cacheSet('platform', { me: ME, walls: WALLS }); cacheSet('card', CARD); cacheSet('cardx', { onWall: ON_WALL, walls: JOINED }); seedWalls(); };
   const first = () => {
     if (manageId && WALLS.some(w => w.id === manageId)) { TAB = 'walls'; go({ view: 'detail', id: manageId }); }
     else { render(); if (!PARAMS.has('notour')) maybeStartTour(); }
   };
   if (cached && cached.me && cachedCard) {
-    ME = cached.me; WALLS = cached.walls || []; CARD = cachedCard; ON_WALL = (cx && cx.onWall) || {}; JOINED = (cx && cx.walls) || [];
+    ME = cached.me; WALLS = cached.walls || []; CARD = cachedCard; setBaseCard(CARD); ON_WALL = (cx && cx.onWall) || {}; JOINED = (cx && cx.walls) || [];
     first();
-    boot.then(res => { const wasAdmin = !!(ME && ME.isAdmin); apply(res); if (!!ME.isAdmin !== wasAdmin && ROUTE.view === 'tabs' && CARD_MODE === 'view') render(); else softRefresh(); return autoMigrate(); }).then(autoImportOutreach).catch(e => toast(e.message));
+    boot.then(res => {
+      const wasAdmin = !!(ME && ME.isAdmin); apply(res);
+      // 管理連結（?manage=）指的牆不在手機上的舊資料裏（例如剛在別支手機建立）：拿到最新資料後再打開管理頁
+      if (manageId && ROUTE.view === 'tabs' && WALLS.some(w => w.id === manageId)) { TAB = 'walls'; go({ view: 'detail', id: manageId }); }
+      else if (!!ME.isAdmin !== wasAdmin && ROUTE.view === 'tabs' && CARD_MODE === 'view') render(); else softRefresh();
+      return autoMigrate();
+    }).then(autoImportOutreach).catch(e => toast(e.message));
     return;
   }
   view(loading());
