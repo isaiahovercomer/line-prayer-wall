@@ -628,7 +628,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.21.1';
+const APP_VERSION = '1.21.2';
 const APP_DATE = '2026/12/24';
 function updateVersionLabel() { document.getElementById('app-ver').textContent = `${t('title')} v${APP_VERSION}（${APP_DATE}）`; document.getElementById('app-ver-home').textContent = t('overview'); }
 updateVersionLabel();
@@ -2559,7 +2559,7 @@ async function autoMigrate() {
   let inc = blankCardLocal(), cloud = false;
   if (move && move.n) { const d = decodeList('#n=' + move.n); if (d) inc = mergeCard(inc, d).card; }
   if (gc) inc = mergeCard(inc, gc).card;
-  if (move && move.s) { try { const r = await api('claimOld', { code: move.s }); if (r.found) { inc = mergeCard(inc, r.data).card; cloud = true; } } catch (e) {} }
+  if (move && move.s) { try { const r = await api('claimOld', { code: move.s }); if (r.found) { inc = mergeCard(inc, r.data).card; cloud = true; } } catch (e) { MIGRATING = null; if (ROUTE.view === 'tabs') render(); toast(t('oldSyncRetry')); return; } }   // 舊站暫時查不到：不要清掉同步碼，下次打開再試
   const m = mergeCard(CARD, inc);
   const saved = await persistCard(m.card);
   if (!saved) { MIGRATING = null; if (ROUTE.view === 'tabs') render(); toast(t('migrationFailed')); return; }   // 沒存成功就不要清掉搬家資料，下次再試
