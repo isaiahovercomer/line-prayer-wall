@@ -88,6 +88,10 @@
   // 從開展隊平台的記名名單加進代禱卡「馬路」
   Object.assign(I18N.zh, { outreachAdding: '正在把開展的名字加到代禱卡的「馬路」…', outreachAdded: '已加到代禱卡的「{cat}」：{n} 位', outreachLogin: '開展隊平台送來名字，要先用 LINE 登入，才能加到你的代禱卡「馬路」。' });
   Object.assign(I18N.en, { outreachAdding: 'Adding the outreach names to “Street” on your prayer card…', outreachAdded: 'Added to “{cat}” on your prayer card: {n}', outreachLogin: 'Names were sent from the outreach platform. Log in with LINE first to add them to “Street” on your prayer card.' });
+  // 舊站連不上時保留搬家資料，下次打開再試
+  Object.assign(I18N.zh, { oldSyncRetry: '舊同步碼暫時查不到，搬家資料已保留，請稍後再打開一次' });
+  Object.assign(I18N.en, { oldSyncRetry: 'Your old sync code could not be checked right now. Your list is kept; open this page again later.' });
+  Object.assign(BACKEND_MESSAGES, { '舊站連線失敗，請稍後重試': 'Could not reach the old site. Please try again later.' });
   if (typeof module !== 'undefined' && module.exports) module.exports = { I18N, createI18n };
   else root.PrayerI18n = { I18N, createI18n };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

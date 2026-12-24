@@ -23,6 +23,12 @@
 - 同步碼接回：`claimOld`（可不登入），先查舊站 Firestore，再用備份
 - 舊站每支手機都會自動產生同步碼，存在當初用的那個瀏覽器（LINE 內建瀏覽器或 Safari／Chrome）
 
+## 安全修正（v1.21.2，從 audit-fix-2026-12 移植）
+- **後端要重新部署 Code.gs 才生效**（目前部署的第 13 版還沒有這些）；前端先上線也沒關係
+- 寫進試算表的使用者文字一律經 `sheetText()`；刪改名字（removeName／removeNames／editName）要是成員或管理者；舊站連不上時 `claimOld` 丟「舊站連線失敗，請稍後重試」不回「沒有」，前端 `autoMigrate` 保留同步碼下次再試
+- 代禱卡多裝置衝突用 main 的三方合併（`saveCard(user, card, base)` → `mergeCardEdit`），舊分支的 cardVersion／CARD_CONFLICT 沒有移植
+- 回歸測試：`node --test tests/*.test.js`
+
 ## 登入（這兩天修了很多次，重點）
 - LINE 小程式（LIFF 視窗）：自動登入
 - **LINE 內建瀏覽器**（在聊天室點 praywall.pages.dev）：LIFF 的 liff.login 在 iPhone 會 400，**絕對不要用**；改用網頁版 LINE Login（`webLogin` → `access.line.me/oauth2/v2.1/authorize`，回來 `?code=&state=pw…`，後端 `lineCode` 用 Channel secret 換通行證），在 LINE 裡會自動登入
