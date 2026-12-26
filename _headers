@@ -1,3 +1,9 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.line-scdn.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.line.me https://*.line.me https://static.line-scdn.net https://*.line-scdn.net https://shc5556-hsinhua.github.io; frame-src 'self' https://*.line.me; worker-src 'self' blob:; form-action 'self' https://access.line.me; base-uri 'self'; frame-ancestors 'self'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+
 # Cloudflare Pages 快取設定
 # 首頁每次都確認有沒有新版（很快，內容沒變就不重抓）
 /
