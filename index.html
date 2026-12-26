@@ -25,6 +25,7 @@
 <meta name="apple-mobile-web-app-title" content="我的代禱卡">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>我的代禱卡．小區代禱牆</title>
+<link rel="preload" href="i18n.js" as="script">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- 楷體字型不擋畫面：先用系統字顯示，字型下載好再換上 -->
@@ -44,12 +45,12 @@
     --apricot: #F3E7D3;     /* 暖杏：區塊底色 */
     --flesh: #F8E6C8;       /* 石榴果肉 */
     --ink: #2A2523;         /* 墨黑：標題與內文 */
-    --muted: #7D716A;
+    --muted: #665A54;
     --line: #B5ADA6;        /* 圓角格子卡的細線 */
     --rule: #E6DCCD;
     --pom-ring: #C25B5B;    /* 粉石榴：輔色、裝飾 */
     --gold: #D4BC70;        /* 金葉：少量點綴 */
-    --olive: #D4BC70; --olive-ink: #B8892F;   /* 琥珀金：金色小字、細線 */
+    --olive: #D4BC70; --olive-ink: #76520F;   /* 琥珀金：金色小字、細線 */
     --leaf: #9FB89A; --leaf-ink: #5F7A5A;     /* 葉綠／橄欖綠 */
     --line-green: #06C755; --share-ink: #0B8F45;
     --stamp: #A23538;
@@ -565,7 +566,7 @@
   .brand-art .d-pom, .brand-art .d-leaf { cursor: pointer; }
   @media (prefers-reduced-motion: reduce) { .d-tap.bounce, .d-pom.bounce, .d-tap.turn, .d-leaf.turn { animation: none; } }
   /* 版本號：文字由下面 script 的 APP_VERSION／APP_DATE 帶進來，顯示在每頁最下面 */
-  .app-ver { max-width: 560px; margin: 28px auto 0; padding: 0 16px calc(120px + env(safe-area-inset-bottom)); text-align: center; font-size: 12px; letter-spacing: .08em; color: var(--muted); opacity: .75; }
+  .app-ver { max-width: 560px; margin: 28px auto 0; padding: 0 16px calc(120px + env(safe-area-inset-bottom)); text-align: center; font-size: 12px; letter-spacing: .08em; color: var(--muted); }
   .app-ver a { color: inherit; text-decoration: underline; }
   /* 共用介面尺度：沿用石榴與紙色，讓控制項在觸控與鍵盤操作時更清楚。 */
   :root {
@@ -614,6 +615,13 @@
   .ho-done { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 60; background: #fffdf8; border: 2px solid var(--pom, #A23538); border-radius: 18px 18px 18px 4px; padding: 14px 16px; box-shadow: 0 8px 28px rgba(42,37,35,.18); font-size: 17px; line-height: 1.6; }
   .ho-done p { margin: 0 0 10px; }
   .ho-done .btn { width: 100%; }
+  /* 確保觸控與鍵盤操作易於辨識。 */
+  button { min-width: 44px; min-height: 44px; }
+  .switch { height: 44px; }
+  .switch span { inset: 7px 0; }
+  .switch input:focus-visible + span { outline-color: var(--ink); }
+  :focus-visible { outline-color: var(--ink); }
+  .pv-label .t, .mig-note .ok { background: #665018; }
   /* 裝飾的葉子超出畫面右邊幾 px，手機上會讓整頁可以左右滑動：切掉橫向溢出（clip 不影響 sticky） */
   html, body { overflow-x: clip; }
 </style>
@@ -628,8 +636,8 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.21.2';
-const APP_DATE = '2026/12/24';
+const APP_VERSION = '1.21.3';
+const APP_DATE = '2026/12/26';
 function updateVersionLabel() { document.getElementById('app-ver').textContent = `${t('title')} v${APP_VERSION}（${APP_DATE}）`; document.getElementById('app-ver-home').textContent = t('overview'); }
 updateVersionLabel();
 document.title = t('title');
@@ -1469,7 +1477,7 @@ function membersHtml(w) {
     ${ms.map(m => `<label class="m-row">${m.role === 'owner' ? '<span class="u-owner" aria-hidden="true"></span>' : `<input type="checkbox" data-us="${esc(m.key)}" ${USEL.has(m.key) ? 'checked' : ''}>`}
       <span class="m-name">${esc(m.name || t('noName'))}</span>
       <span class="m-by">${m.joined ? `${esc(m.joined)} ${t('joinedOn')}` : ''}${m.last ? ` · ${t('lastActive')} ${esc(m.last)}` : ''}</span>
-      ${m.role === 'owner' ? `<span class="role owner">${t('owner')}</span>` : w.isCreator || ME_ADMIN() ? `<button type="button" class="role ${m.role}" data-role="${esc(m.key)}" data-to="${m.role === 'admin' ? 'member' : 'admin'}" title="${t('changeRole')}">${t(m.role === 'admin' ? 'coManager' : 'member')}</button>` : `<span class="role ${m.role}">${t(m.role === 'admin' ? 'coManager' : 'member')}</span>`}
+      ${m.role === 'owner' ? `<span class="role owner">${t('owner')}</span>` : w.isCreator || ME_ADMIN() ? `<button type="button" class="role ${esc(m.role)}" data-role="${esc(m.key)}" data-to="${m.role === 'admin' ? 'member' : 'admin'}" title="${t('changeRole')}">${t(m.role === 'admin' ? 'coManager' : 'member')}</button>` : `<span class="role ${esc(m.role)}">${t(m.role === 'admin' ? 'coManager' : 'member')}</span>`}
     </label>`).join('')}
     <p class="hint">${t('membersHint')}</p>`;
 }

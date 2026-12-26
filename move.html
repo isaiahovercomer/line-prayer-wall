@@ -17,13 +17,14 @@
 <meta content="summary_large_image" name="twitter:card"/>
 <link href="icons/favicon-32.png" rel="icon"/>
 <link href="icons/apple-touch-icon.png" rel="apple-touch-icon"/>
+<link rel="preload" href="i18n.js" as="script"/>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700&amp;display=swap" onload="this.onload=null;this.rel='stylesheet'" rel="preload"/>
 <style>
   :root {
-    --paper: #FDF8EE; --sheet: #FFFCF6; --ink: #2A2523; --muted: #7D716A; --line: #B5ADA6; --rule: #E6DCCD;
-    --olive: #D4BC70; --olive-ink: #B8892F; --stamp: #A23538; --stamp-deep: #6E2328; --pill: #F1C9C4;
+    --paper: #FDF8EE; --sheet: #FFFCF6; --ink: #2A2523; --muted: #665A54; --line: #B5ADA6; --rule: #E6DCCD;
+    --olive: #D4BC70; --olive-ink: #76520F; --stamp: #A23538; --stamp-deep: #6E2328; --pill: #F1C9C4;
     --kai: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
     --sans: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
   }
@@ -113,7 +114,10 @@
 
 .lang-btn { position: absolute; top: 12px; right: max(12px, env(safe-area-inset-right)); min-height: 44px; padding: 0 14px; border: 1.5px solid var(--stamp); border-radius: 14px; background: var(--sheet); color: var(--stamp-deep); font: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--stamp); outline-offset: 3px; }
-.ctrl button { min-height: 44px; }
+.ctrl button, .lang-btn { min-width: 44px; min-height: 44px; }
+button:active, .choice:active, .cta a:active { transform: translateY(1px); }
+body { overflow-wrap: anywhere; }
+.btnlike { white-space: normal; }
 .choice { min-width: 0; } .choice div { min-width: 0; }
 html[lang=en] h1, html[lang=en] h2, html[lang=en] .way > .tag { letter-spacing: normal !important; }
 @media(max-width: 450px) { .choice { flex-wrap: wrap; } .choice .easy { white-space: normal; } }
@@ -234,7 +238,7 @@ html[lang=en] h1, html[lang=en] h2, html[lang=en] .way > .tag { letter-spacing: 
 <details><summary data-i18n-html="move70">還是不會操作怎麼辦？</summary><p data-i18n-html="move71">請把這一頁傳給小排裡熟悉手機的弟兄姊妹，請他陪你按一次；用<a href="#w1">方法 1</a> 通常只要按兩下。</p></details>
 </section>
 <div class="cta"><a data-i18n-html="move72" href="https://liff.line.me/2012412693-LFVpYPMf?tab=card">打開我的代禱卡</a></div>
-<footer><span data-i18n-html="move73">我的代禱卡．小區代禱牆　·　<a href="./">praywall.pages.dev</a></span><br/><span id="app-ver">我的代禱卡．小區代禱牆 v1.21.2（2026/12/24）</span> · <a data-i18n="overview" href="https://isaiah-hub.pages.dev/" style="color:inherit;text-decoration:underline">網頁總覽</a><br/><span data-i18n="move73b">圖中的 LINE 確認畫面為示意圖，實際畫面依手機而不同。</span></footer>
+<footer><span data-i18n-html="move73">我的代禱卡．小區代禱牆　·　<a href="./">praywall.pages.dev</a></span><br/><span id="app-ver">我的代禱卡．小區代禱牆 v1.21.3（2026/12/26）</span> · <a data-i18n="overview" href="https://isaiah-hub.pages.dev/" style="color:inherit;text-decoration:underline">網頁總覽</a><br/><span data-i18n="move73b">圖中的 LINE 確認畫面為示意圖，實際畫面依手機而不同。</span></footer>
 </div>
 <script src="i18n.js"></script><script>const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator.languages, language: navigator.language });
 const t = key => i18n.t(key);
