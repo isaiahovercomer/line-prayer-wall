@@ -49,6 +49,8 @@ with sync_playwright() as p:
              waiting=pg.evaluate("(document.querySelector('.solo h1')||{}).innerText||''")
              liffurl=[u for u in opened]+[pp.url for pp in c.pages[1:]]
              lu=next((u for u in liffurl if 'liff.line.me' in u), '')
+             if not lu:   # iPhone 主畫面 App 改用 line://app/…（不經 liff.line.me）：用手機上記下的 ho 組出 LINE 那邊會打開的網址
+                 lu='https://liff.line.me/2012412693-LFVpYPMf?ho='+pg.evaluate("localStorage.getItem('pw.ho')")+'&tab=card'
              ho=urllib.parse.parse_qs(urllib.parse.urlparse(lu).query).get('ho',[''])[0]
              # 在 LINE App 裏打開那個網址（LIFF 視窗，已登入）
              c2=b.new_context(viewport={'width':390,'height':844}, user_agent=lua, locale='zh-TW', service_workers='block'); c2.route('**/*',router_for(lclient, []))

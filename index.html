@@ -636,8 +636,8 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.21.3';
-const APP_DATE = '2026/12/26';
+const APP_VERSION = '1.21.4';
+const APP_DATE = '2026/12/30';
 function updateVersionLabel() { document.getElementById('app-ver').textContent = `${t('title')} v${APP_VERSION}（${APP_DATE}）`; document.getElementById('app-ver-home').textContent = t('overview'); }
 updateVersionLabel();
 document.title = t('title');
@@ -1086,6 +1086,16 @@ async function main() {
     // 不在 LINE 的 LIFF 裡、也還沒登入過：先用「這支手機」模式打開代禱卡，不要一進來就要求登入（和舊的金香壇代禱卡一樣）
     // 在手機瀏覽器點「在 LINE 裡打開」後，瀏覽器那一頁會留在 liff.line.me → 轉回這裡（帶 liff.state）。
     // 這時名單已經在 LINE 裡打開了，這一頁不要自己跑 LIFF 登入（會失敗、還會再跳一次 LINE）
+    // 按了「用 LINE 登入」卻沒跳到 LINE、LINE 的網址又繞回本頁（帶 liff.state）：回到「請在 LINE 裏確認」畫面，不要默默變回空的代禱卡
+    if (!DEMO && MOBILE_EXT && !getSession() && PARAMS.has('liff.state')) {
+      let ho = '', at = 0, back = '';
+      try { ho = localStorage.getItem('pw.ho') || ''; at = +localStorage.getItem('pw.ho.at') || 0; back = localStorage.getItem('pw.ho.back') || ''; } catch (e) {}
+      if (ho && Date.now() - at < 15 * 60e3 && (PARAMS.get('liff.state') || '').includes(ho)) {
+        diag('ho', 'bounced', (IOS ? 'iOS' : 'other') + (STANDALONE ? ' home' : ''));
+        history.replaceState(null, '', location.pathname);
+        return waitHandoff(ho, back || location.origin + location.pathname, true);
+      }
+    }
     OPENED_IN_LINE = !DEMO && MOBILE_EXT && !getSession() && PARAMS.has('liff.state') && !PARAMS.has('code');
     if (OPENED_IN_LINE) history.replaceState(null, '', location.pathname);
     GUEST = !DEMO && !getSession() && (OPENED_IN_LINE || !PARAMS.has('liff.state')) && !PARAMS.has('login') && !PARAMS.has('code') && !/LIFF\//i.test(navigator.userAgent)
@@ -1242,6 +1252,16 @@ async function loadLoginConfig() {
 }
 // 從手機主畫面的圖示打開（iPhone 的主畫面 App 和 Safari 資料是分開的）
 const STANDALONE = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } })();
+/* iPhone 主畫面 App 打不開 liff.line.me（萬用連結在主畫面 App 裏不會跳 LINE，只會在本頁繞一圈又回來）：
+   改用 LINE 的 App 網址 line://app/…，iPhone 會問「要在 LINE 中打開嗎？」然後直接開 LINE，本頁也不會跳走 */
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IOS_HOME_APP = IOS && STANDALONE;
+const lineAppScheme = url => { try { const u = new URL(url); return u.hostname === 'liff.line.me' ? 'line://app' + u.pathname + u.search : url; } catch (e) { return url; } };
+if (IOS_HOME_APP) document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="https://liff.line.me/"]');
+  if (!a) return;
+  e.preventDefault(); location.href = lineAppScheme(a.href);
+}, true);
 const randId = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); const C = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; return [...a].map(x => C[x % C.length]).join(''); };
 function webLogin(extra) {
   const ho = randId(28), state = 'pw' + ho, nonce = randId(12);
@@ -1268,6 +1288,7 @@ function lineAppLogin(extra) {
   u.searchParams.set('ho', ho); base.searchParams.forEach((v, k) => u.searchParams.set(k, v));   // ho 放最前面：網址很長時也不會被截掉
   diag('ho', 'start', 'len=' + u.toString().length);
   if (extra && extra.tab && !u.searchParams.has('wall')) u.searchParams.set('tab', extra.tab);
+  if (IOS_HOME_APP) { waitHandoff(ho, back.toString()); setTimeout(() => { location.href = lineAppScheme(u.toString()); }, 60); return; }
   const w = window.open(u.toString(), '_blank');
   if (!w) { location.href = u.toString(); return; }
   return waitHandoff(ho, back.toString());
@@ -1299,12 +1320,14 @@ async function giveHandoff(ho) {
   d.querySelector('button').onclick = () => d.remove();
   document.body.appendChild(d);
 }
-function waitHandoff(ho, back) {
+function waitHandoff(ho, back, bounced) {
   LOGGING_IN = false;
+  const lineHref = (u => IOS ? lineAppScheme(u) : u)(liffOpenUrl().replace('?', '?ho=' + ho + '&'));
   view(`<section class="solo"><div class="msg-card move-card"><div class="move-pom">${pomSvg()}</div>
     <h1>${t(MOBILE_EXT ? 'loginInLineApp' : 'loginInLine')}</h1>
     <p>${t(MOBILE_EXT ? 'loginInLineAppText' : 'loginHandoff')}</p>
-    ${MOBILE_EXT ? `<a class="btn ghost" href="${esc(liffOpenUrl().replace('?', '?ho=' + ho + '&'))}" target="_blank" rel="noopener" style="margin-bottom:10px">${t('openLine')}</a>` : ''}
+    ${bounced ? `<p class="muted"><b>${t('lineNotOpened')}</b></p>` : ''}
+    ${MOBILE_EXT ? `<a class="btn ${bounced ? 'send' : 'ghost'}" href="${esc(lineHref)}"${IOS ? '' : ' target="_blank" rel="noopener"'} style="margin-bottom:10px">${t('openLine')}</a>` : ''}
     ${loading()}
     <button class="btn send huge" id="ho-check">${t('loginChecked')}</button>
     <button class="btn ghost" id="ho-again" style="margin-top:10px">${t('loginAgain')}</button></div></section>`);

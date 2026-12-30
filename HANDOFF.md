@@ -98,6 +98,9 @@
 - 測試工具：`tests/audit/`（Node 跑真的 Code.gs＋Playwright 扮成各種使用者），細節見其 README；修了什麼見 CHANGELOG.md
 - 重點：代禱卡存檔改成三方合併（`saveCard(user, card, base)` → `mergeCardEdit`；前端 `BASE_CARD`）；刪除整面牆只限建立者／管理員（`canDelete`）
 
+## 12-30 iPhone 主畫面 App 登入（v1.21.4）
+- `IOS_HOME_APP`：lineAppLogin 改用 `line://app/{LIFF_ID}?ho=…`（`lineAppScheme()`），全頁 liff.line.me 連結在主畫面 App 被攔下改走 App 網址；繞回本頁（liff.state 含 pending ho）→ `waitHandoff(ho, back, true)`。測試 `tests/login-ios-homeapp.py`
+
 ## 還沒做／待確認
 - 真機確認：在 LINE 聊天室點 praywall.pages.dev 能自動登入；從手機瀏覽器按「同步代禱名單」能打開 LINE 並同步
 - 在 LINE 內建瀏覽器裡按「傳代禱牆圖卡」不一定能切到 LINE 小程式（切不過去時可用「傳邀請文字到 LINE」）
