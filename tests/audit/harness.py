@@ -26,7 +26,7 @@ sendMessages:async(m)=>{{window.__liff.sent.push(m);}},openWindow:(o)=>{{window.
 permission:{{query:async()=>({{state:'granted'}}),requestAll:async()=>{{}}}}}};"""
 class Phone:
     def __init__(self, P, browser, persona, kind, uid=None, name=None, logged=True, pre=''):
-        self.persona=persona; self.kind=kind; self.uid=uid; self.name=name
+        self.persona=persona; self.kind=kind; self.uid=uid; self.name=name; self.geo={'country':'TW','city':'Taichung','lat':24.1,'lon':120.7}
         in_client = kind=='liff'; self.ext=[]; self.errs=[]; self.cons=[]
         kw={'viewport':{'width':390,'height':844},'locale':'zh-TW','service_workers':'block'}
         if UA[kind]: kw['user_agent']=UA[kind]
@@ -41,6 +41,8 @@ class Phone:
                     data=urllib.request.urlopen(urllib.request.Request(EMU, data=(r.request.post_data or '{}').encode(), method='POST')).read()
                     return r.fulfill(status=200, content_type='application/json', body=data)
                 except Exception as e: return r.fulfill(status=500, body=str(e))
+            if u.split('?')[0]=='https://praywall.pages.dev/geo':
+                return r.fulfill(status=200, content_type='application/json', body=json.dumps(self.geo))
             if u.startswith('https://praywall.pages.dev/'):
                 path=urllib.parse.unquote(u.split('praywall.pages.dev/')[1].split('?')[0].split('#')[0]) or 'index.html'
                 f=os.path.join(ROOT,path)

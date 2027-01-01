@@ -6,7 +6,7 @@
 - 搬家教學：https://praywall.pages.dev/move
 - LIFF ID `2012412693-LFVpYPMf`，在 LINE Login channel「活動報名」`2012412693`（Provider CITC）
   - LINE Login 的 Callback URL 已加 `https://praywall.pages.dev/`（網頁版 LINE Login 用）
-- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 13 版**（12-24）
+- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 14 版**（2027-01-01）
   - 網頁應用程式網址 `https://script.google.com/macros/s/AKfycbzftHK_A8R2ZggkERNxaZV2tahMPvc3nNjHj5YiRt3zjenPhrnujr43Ko49A8StzGky6w/exec`
   - 指令碼屬性 `LINE_CHANNEL_SECRET`（使用者自己在總管理頁貼的，網頁登入要用）、`OLD_FB_KEY`（舊站公開金鑰，自動抓）
 - 試算表 `1VFTybOGvUi2nela3RJkbXl44PN1IMbQaRmUoHRW75cU`：代禱牆、代禱名單、發布者（使用者 = 總管理者）、代禱卡、參與紀錄、舊代禱卡、隱藏的 登入
@@ -100,6 +100,12 @@
 
 ## 12-30 iPhone 主畫面 App 登入（v1.21.4）
 - `IOS_HOME_APP`：lineAppLogin 改用 `line://app/{LIFF_ID}?ho=…`（`lineAppScheme()`），全頁 liff.line.me 連結在主畫面 App 被攔下改走 App 網址；繞回本頁（liff.state 含 pending ho）→ `waitHandoff(ho, back, true)`。測試 `tests/login-ios-homeapp.py`
+
+## 2027-01-01 總管理後台使用情形（v1.22.0，後端第 14 版）
+- 後端：`ping`（logVisit，寫「登入紀錄」隱藏工作表，open 每台每天一次）、`adminUsage`（彙整登入紀錄／登入／代禱卡／參與紀錄／代禱名單／代禱牆／舊代禱卡）
+- 前端：`recordVisit()`（登入時＋每天第一次打開；`LOGIN_HOW` 記登入方式；`devLabel()` 裝置）；後台 `ATAB` 五頁籤；地圖用 lib/world.json
+- `functions/geo.js`：Cloudflare Pages Function 回傳 request.cf 的國家／城市／經緯度
+- 測試：tests/audit/run6_admin.py
 
 ## 還沒做／待確認
 - 真機確認：在 LINE 聊天室點 praywall.pages.dev 能自動登入；從手機瀏覽器按「同步代禱名單」能打開 LINE 並同步

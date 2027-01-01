@@ -52,7 +52,8 @@ const ctx = {
     getUuid: () => crypto.randomUUID(),
     computeDigest: (alg, s) => Array.from(crypto.createHash('sha256').update(String(s), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
     DigestAlgorithm: { SHA_256: 'SHA_256' }, Charset: { UTF_8: 'UTF_8' },
-    formatDate: (d, tz, f) => new Date(d).toISOString().slice(0, 10),
+    formatDate: (d, tz, f) => { const x = new Date(new Date(d).getTime() + 8 * 3600e3), p = n => String(n).padStart(2, '0');
+      return String(f || 'yyyy/MM/dd').replace('yyyy', x.getUTCFullYear()).replace('MM', p(x.getUTCMonth() + 1)).replace('dd', p(x.getUTCDate())).replace('HH', p(x.getUTCHours())).replace(/\bH\b/, String(x.getUTCHours())).replace('mm', p(x.getUTCMinutes())); },
     base64Encode: s => Buffer.from(s).toString('base64'), base64Decode: s => Array.from(Buffer.from(s, 'base64')),
     newBlob: s => ({ getDataAsString: () => String(s) }),
   },

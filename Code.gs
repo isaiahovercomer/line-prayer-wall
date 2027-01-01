@@ -90,6 +90,8 @@ function doPost(e) {
       case 'moveNames':   own(); out = { ok: true, wall: moveNames(user, req.wallId, req.entryIds, req.group) }; break;
       case 'setSecret':   requirePublisher(user); out = { ok: true, ...setChannelSecret(req.secret) }; break;
       case 'adminOverview': requirePublisher(user); out = { ok: true, ...adminOverview(user) }; break;
+      case 'adminUsage':  requirePublisher(user); out = { ok: true, ...adminUsage() }; break;
+      case 'ping':        out = { ok: true, ...logVisit(user, req) }; break;
       case 'claimOld':    out = { ok: true, ...claimOld(user, req.code) }; break;
       case 'importOld':   requirePublisher(user); out = { ok: true, ...importOld(req.lists) }; break;
       case 'myData':      out = { ok: true, ...myData(user) }; break;
@@ -426,7 +428,9 @@ function myData(user) {
   const walls = rows(SH.WALLS).filter(r => creatorOf(r) === user.userId).map(r => String(r[W.TITLE]));
   const card = readCard(user.userId);
   const cardCount = card ? card.days.reduce((s, d) => s + d.names.length, 0) : 0;
-  return { displayName: user.displayName, entries, walls, cardCount };
+  const vsh = SpreadsheetApp.getActive().getSheetByName(VISIT.SHEET);
+  const visits = vsh ? vsh.getDataRange().getValues().slice(1).filter(r => String(r[1]) === user.userId).length : 0;
+  return { displayName: user.displayName, entries, walls, cardCount, visits };
 }
 
 function deleteMyData(user) {
@@ -441,6 +445,8 @@ function deleteMyData(user) {
     });
     const ssh = sessionSheet(), sd = ssh.getDataRange().getValues();
     for (let i = sd.length - 1; i >= 1; i--) if (String(sd[i][1]) === user.userId) { try { CacheService.getScriptCache().remove('ss_' + sd[i][0]); } catch (e) {} ssh.deleteRow(i + 1); }
+    const lsh = SpreadsheetApp.getActive().getSheetByName(VISIT.SHEET);   // 登入紀錄
+    if (lsh) { const ld = lsh.getDataRange().getValues(); for (let i = ld.length - 1; i >= 1; i--) if (String(ld[i][1]) === user.userId) lsh.deleteRow(i + 1); }
     const osh = SpreadsheetApp.getActive().getSheetByName(OLD.SHEET); // 舊代禱卡：只清掉「接回者」紀錄，舊名單本身屬於同步碼持有人
     if (osh && osh.getLastRow() > 1) {
       const o = osh.getRange(2, 6, osh.getLastRow() - 1, 2).getValues();
@@ -888,4 +894,96 @@ function logDiag(req) {
     if (sh.getLastRow() > 1001) sh.deleteRows(2, sh.getLastRow() - 1001);
   } catch (e) {}
   return {};
+}
+
+/* ================= 登入紀錄與使用情形（總管理後台） =================
+   「登入紀錄」工作表（隱藏）：每次登入記一筆，之後每台裝置每天第一次打開記一筆。
+   只存時間、LINE 名稱、登入方式、裝置種類，和 Cloudflare 從連線推算的大約城市（經緯度只留到小數一位，約 10 公里）。
+   本人在「我的個人資料」按刪除時會一起刪掉。 */
+const VISIT = { SHEET: '登入紀錄', HEAD: ['時間', 'LINE userId', 'LINE名稱', '種類', '方式', '裝置', '國家', '城市', '緯度', '經度'], MAX: 20000 };
+function visitSheet() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(VISIT.SHEET);
+  if (!sh) { sh = ss.insertSheet(VISIT.SHEET); sh.appendRow(VISIT.HEAD); sh.setFrozenRows(1); sh.hideSheet(); }
+  return sh;
+}
+function logVisit(user, req) {
+  const kind = req.kind === 'login' ? 'login' : 'open';
+  const dev = clip(req.dev, 30), how = clip(req.how, 20);
+  const g = req.geo || {};
+  const num = (v, lim) => { const n = Math.round(Number(v) * 10) / 10; return isFinite(n) && Math.abs(n) <= lim ? n : ''; };
+  const day = Utilities.formatDate(new Date(), tz(), 'yyyyMMdd');
+  const key = 'vz_' + user.userId.slice(1, 20) + day + kind + dev.length + how.length;
+  const c = CacheService.getScriptCache();
+  if (kind === 'open' && c.get(key)) return { skipped: true };   // 同一台每天只記一次
+  c.put(key, '1', 21600);
+  withLock(() => {
+    const sh = visitSheet();
+    sh.appendRow([new Date(), user.userId, sheetText(user.displayName), kind, sheetText(how), sheetText(dev), sheetText(clip(g.country, 2).toUpperCase()), sheetText(clip(g.city, 40)), num(g.lat, 90), num(g.lon, 180)]);
+    const n = sh.getLastRow();
+    if (n > VISIT.MAX + 500) sh.deleteRows(2, n - 1 - VISIT.MAX);   // 太多了就刪最舊的
+  });
+  return {};
+}
+function adminUsage() {
+  const now = Date.now(), DAY = 864e5, ss = SpreadsheetApp.getActive();
+  const dayKey = d => Utilities.formatDate(d, tz(), 'yyyy-MM-dd');
+  const U = {};
+  const u = (id, name) => {
+    id = String(id || ''); if (!/^U[0-9a-f]{32}$/.test(id)) return null;
+    if (!U[id]) U[id] = { id, name: '', first: 0, last: 0, logins: 0, opens: 0, days: {}, dev: '', how: '', country: '', city: '', card: 0, listed: 0, joined: 0, created: 0, old: false, lastOpen: 0 };
+    if (name && !U[id].name) U[id].name = String(name);
+    return U[id];
+  };
+  const seen = (x, t) => { if (!t) return; if (!x.first || t < x.first) x.first = t; if (t > x.last) x.last = t; };
+  // 登入紀錄
+  const vsh = ss.getSheetByName(VISIT.SHEET), visits = vsh ? vsh.getDataRange().getValues().slice(1) : [];
+  const events = [], geo = {}, daily = {}, devs = {}, hows = {}, hours = new Array(24).fill(0), countries = {};
+  visits.forEach(r => {
+    const t = r[0] instanceof Date ? r[0].getTime() : 0, x = u(r[1], r[2]); if (!x || !t) return;
+    seen(x, t);
+    if (r[3] === 'login') x.logins++; else x.opens++;
+    const dk = dayKey(r[0]); x.days[dk] = 1;
+    if (t >= x.lastVisitT || !x.lastVisitT) { x.lastVisitT = t; x.dev = String(r[5] || x.dev); if (r[4]) x.how = String(r[4]); if (r[7] || r[6]) { x.city = String(r[7] || ''); x.country = String(r[6] || ''); } }
+    if (now - t < 30 * DAY) {
+      (daily[dk] = daily[dk] || { users: {}, logins: 0, opens: 0 }).users[x.id] = 1;
+      if (r[3] === 'login') daily[dk].logins++; else daily[dk].opens++;
+      devs[String(r[5] || '其他')] = (devs[String(r[5] || '其他')] || 0) + 1;
+      if (r[3] === 'login') hows[String(r[4] || '其他')] = (hows[String(r[4] || '其他')] || 0) + 1;
+      hours[Number(Utilities.formatDate(r[0], tz(), 'H'))]++;
+    }
+    if (r[8] !== '' && r[9] !== '' && r[8] != null) {
+      const k = r[8] + ',' + r[9], gp = geo[k] = geo[k] || { lat: Number(r[8]), lon: Number(r[9]), city: String(r[7] || ''), country: String(r[6] || ''), n: 0, users: {} };
+      gp.n++; gp.users[x.id] = 1;
+    }
+    if (r[6]) countries[String(r[6])] = (countries[String(r[6])] || 0) + 1;
+  });
+  visits.slice(-400).reverse().forEach(r => events.push({ t: r[0] instanceof Date ? r[0].getTime() : 0, id: String(r[1]), name: String(r[2] || ''), kind: String(r[3]), how: String(r[4] || ''), dev: String(r[5] || ''), country: String(r[6] || ''), city: String(r[7] || '') }));
+  // 通行證（有登入紀錄以前的人也算得到最後登入）
+  const ssh = ss.getSheetByName(SESSION_SHEET);
+  if (ssh) ssh.getDataRange().getValues().slice(1).forEach(r => { const x = u(r[1], r[2]); if (!x) return; const t = r[4] instanceof Date ? r[4].getTime() : 0; seen(x, t); x.sessions = (x.sessions || 0) + 1; });
+  // 代禱卡
+  const csh = ss.getSheetByName(SH.CARDS);
+  if (csh) csh.getDataRange().getValues().slice(1).forEach(r => { const x = u(r[0], r[1]); if (!x) return; const c = parseJson(r[2], null); x.card = c && c.days ? c.days.reduce((a, d) => a + (d.names || []).length, 0) : 0; const t = r[3] instanceof Date ? r[3].getTime() : 0; if (t > x.lastOpen) x.lastOpen = t; seen(x, t); });
+  // 參與紀錄
+  const jsh = ss.getSheetByName(SH.JOINED);
+  if (jsh) jsh.getDataRange().getValues().slice(1).forEach(r => { const x = u(r[0], r[4]); if (!x) return; x.joined++; const t = r[2] instanceof Date ? r[2].getTime() : 0; if (t > x.lastOpen) x.lastOpen = t; seen(x, r[3] instanceof Date ? r[3].getTime() : 0); seen(x, t); });
+  // 代禱名單（在牆上列名）
+  rows(SH.NAMES).forEach(r => { const x = u(r[N.UID], r[N.BY]); if (!x) return; x.listed++; seen(x, r[N.TIME] instanceof Date ? r[N.TIME].getTime() : 0); });
+  // 建立的代禱牆
+  rows(SH.WALLS).forEach(r => { const id = creatorOf(r); const x = u(id, String(r[W.CREATOR] || '').replace(/\s*\(U[0-9a-f]+\)\s*$/, '')); if (x) x.created++; });
+  // 舊站接回
+  const osh = ss.getSheetByName(OLD.SHEET);
+  if (osh && osh.getLastRow() > 1) osh.getRange(2, 6, osh.getLastRow() - 1, 1).getValues().forEach(r => { const m = /\((U[0-9a-f]{32})\)/.exec(String(r[0])); if (m) { const x = u(m[1], String(r[0]).replace(/\s*\(U[0-9a-f]+\)\s*$/, '')); if (x) x.old = true; } });
+  const users = Object.values(U).map(x => ({ id: x.id, name: x.name || '（沒有名稱）', first: x.first, last: x.last, logins: x.logins || x.sessions || 0, opens: x.opens, activeDays: Object.keys(x.days).length, dev: x.dev, how: x.how, country: x.country, city: x.city, card: x.card, listed: x.listed, joined: x.joined, created: x.created, old: x.old, lastOpen: x.lastOpen }))
+    .sort((a, b) => b.last - a.last);
+  const series = [];
+  for (let i = 29; i >= 0; i--) { const d = new Date(now - i * DAY), k = dayKey(d), v = daily[k]; series.push({ d: k, users: v ? Object.keys(v.users).length : 0, logins: v ? v.logins : 0, opens: v ? v.opens : 0, fresh: users.filter(x => x.first && dayKey(new Date(x.first)) === k).length }); }
+  const active = days => users.filter(x => x.last && now - x.last < days * DAY).length;
+  return {
+    users, events,
+    geo: Object.values(geo).map(g => ({ lat: g.lat, lon: g.lon, city: g.city, country: g.country, n: g.n, users: Object.keys(g.users).length })),
+    series, devs, hows, hours, countries,
+    kpi: { users: users.length, bound: users.filter(x => x.card || x.joined || x.listed || x.created).length, a1: active(1), a7: active(7), a30: active(30), new7: users.filter(x => x.first && now - x.first < 7 * DAY).length, logins7: visits.filter(r => r[3] === 'login' && r[0] instanceof Date && now - r[0].getTime() < 7 * DAY).length, listers: users.filter(x => x.listed).length, cardUsers: users.filter(x => x.card).length, oldClaimed: users.filter(x => x.old).length, tracked: visits.length },
+  };
 }
