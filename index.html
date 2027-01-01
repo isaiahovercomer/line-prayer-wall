@@ -685,6 +685,58 @@
   .rm-time input { font: inherit; font-size: 22px; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper, #fff); color: var(--ink); min-height: 44px; }
   @keyframes rmIn { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .rm-sheet { animation: none; } }
+  /* ---- 總管理後台 v1.25.0：分類色調 ---- */
+  :root { --mgmt-overview: #6E2328; --mgmt-users: #A23538; --mgmt-active: #9A6B12; --mgmt-people: #9A6B12; --mgmt-prayer: #5F7A5A; --mgmt-walls: #5F7A5A; --mgmt-remind: #B5654A;
+    --mgmt-heat-1: #F6DCCB; --mgmt-heat-2: #E9B39C; --mgmt-heat-3: #D4846F; --mgmt-heat-4: #B5524F; --mgmt-heat-5: #6E2328; --mgmt-land: #EDE3D3; }
+  :root[data-mode="dark"] { --mgmt-overview: #F1C9C4; --mgmt-users: #E89A96; --mgmt-active: #D9B868; --mgmt-people: #D9B868; --mgmt-prayer: #A9C1A3; --mgmt-walls: #A9C1A3; --mgmt-remind: #E3A184;
+    --mgmt-heat-1: #5A3A36; --mgmt-heat-2: #7E4742; --mgmt-heat-3: #A8554E; --mgmt-heat-4: #D07068; --mgmt-heat-5: #F1C9C4; --mgmt-land: #3A312E; }
+  .mgmt-tone-overview { --tone: var(--mgmt-overview); } .mgmt-tone-users { --tone: var(--mgmt-users); } .mgmt-tone-active { --tone: var(--mgmt-active); }
+  .mgmt-tone-people { --tone: var(--mgmt-people); } .mgmt-tone-prayer { --tone: var(--mgmt-prayer); } .mgmt-tone-walls { --tone: var(--mgmt-walls); } .mgmt-tone-remind { --tone: var(--mgmt-remind); }
+  .manage-tabs.mgmt-nav { display: flex; flex-wrap: wrap; gap: 8px; overflow: visible; align-items: stretch; }
+  .mgmt-nav-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 6px 10px; border-radius: 16px; border: 1.5px solid color-mix(in srgb, var(--tone) 35%, var(--line)); background: color-mix(in srgb, var(--tone) 9%, var(--sheet)); min-width: 0; }
+  .mgmt-nav-lbl { font-size: 12px; font-weight: 700; color: var(--tone); letter-spacing: .04em; margin-right: 2px; }
+  .manage-tabs.mgmt-nav .mgmt-nav-grp button { border-color: color-mix(in srgb, var(--tone) 45%, var(--line)); color: var(--ink); background: var(--sheet); min-height: 36px; }
+  .manage-tabs.mgmt-nav .mgmt-nav-grp button[aria-selected="true"] { background: var(--tone); border-color: var(--tone); color: var(--sheet); }
+  :root[data-mode="dark"] .manage-tabs.mgmt-nav .mgmt-nav-grp button[aria-selected="true"] { color: #1F1A19; }
+  .mgmt-sec { margin: 0 0 16px; padding: 10px 10px 4px; border-radius: 20px; border: 1.5px solid color-mix(in srgb, var(--tone) 28%, var(--line)); background: color-mix(in srgb, var(--tone) 6%, var(--paper)); min-width: 0; }
+  .mgmt-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0 2px 8px; padding-left: 10px; border-left: 5px solid var(--tone); }
+  .mgmt-head h2 { font-family: var(--kai); font-size: 18px; margin: 0; color: var(--tone); }
+  .mgmt-head-sub { font-size: 12px; color: var(--muted); }
+  .mgmt-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .mgmt-tile { background: var(--sheet); border: 1.5px solid color-mix(in srgb, var(--tone) 30%, var(--line)); border-top: 4px solid var(--tone); border-radius: 14px; padding: 8px 10px 10px; text-align: center; min-width: 0; }
+  .mgmt-tile b { display: block; font-family: var(--kai); font-size: 28px; line-height: 1.2; color: var(--tone); }
+  .mgmt-tile span { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .mgmt-wallstats div { border-top: 4px solid var(--tone); }
+  .mgmt-wallstats b { color: var(--tone); }
+  .mgmt-card { margin: 8px 0; }
+  .mgmt-card h3 { font-size: 15px; margin: 0 0 6px; color: var(--ink); }
+  .mgmt-card h3.mgmt-sub { margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .mgmt-two { display: grid; grid-template-columns: 1fr; gap: 0 10px; }
+  @media (min-width: 760px) { .mgmt-two { grid-template-columns: 1fr 1fr; } .mgmt-two > :first-child { grid-column: 1 / -1; } }
+  .mgmt-trend-bar { fill: var(--mgmt-active); fill-opacity: .8; }
+  .mgmt-trend-line { fill: none; stroke: var(--g2); stroke-width: 2; stroke-linejoin: round; }
+  .mgmt-trend-dot { fill: var(--sheet); stroke: var(--g2); stroke-width: 2; }
+  .mgmt-trend-grid { stroke: var(--rule); stroke-width: 1; }
+  .mgmt-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; color: var(--muted); margin: 2px 0 4px; }
+  .mgmt-legend i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+  .mgmt-lg-bar { background: var(--mgmt-active); opacity: .8; }
+  .mgmt-lg-line { height: 3px !important; background: var(--g2); }
+  .mgmt-tomap { margin-top: 8px; }
+  .mgmt-choro { background: color-mix(in srgb, var(--sheet) 70%, #9FB89A 30%); }
+  .mgmt-land { fill: var(--mgmt-land); stroke: var(--sheet); stroke-width: .6; }
+  .mgmt-dot { stroke: var(--ink); stroke-width: .5; }
+  .mgmt-heat-1 { fill: var(--mgmt-heat-1); } .mgmt-heat-2 { fill: var(--mgmt-heat-2); } .mgmt-heat-3 { fill: var(--mgmt-heat-3); } .mgmt-heat-4 { fill: var(--mgmt-heat-4); } .mgmt-heat-5 { fill: var(--mgmt-heat-5); }
+  .mgmt-heat-legend i { border: 1px solid var(--line); } .mgmt-heat-legend i.mgmt-heat-1 { background: var(--mgmt-heat-1); } .mgmt-heat-legend i.mgmt-heat-2 { background: var(--mgmt-heat-2); } .mgmt-heat-legend i.mgmt-heat-3 { background: var(--mgmt-heat-3); } .mgmt-heat-legend i.mgmt-heat-4 { background: var(--mgmt-heat-4); } .mgmt-heat-legend i.mgmt-heat-5 { background: var(--mgmt-heat-5); }
+  .mgmt-rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .mgmt-rank-row { display: grid; grid-template-columns: 1.6em 1.6em minmax(60px, 34%) 1fr auto 3em; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
+  .mgmt-rank-no { color: var(--muted); font-size: 12px; text-align: right; }
+  .mgmt-rank-flag { display: inline-flex; align-items: center; justify-content: center; font-size: 16px; line-height: 1; }
+  .mgmt-flag { width: 1.35em; height: .9em; display: inline-block; border: .5px solid var(--line); border-radius: 2px; }
+  .mgmt-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mgmt-rank-bar i { background: var(--mgmt-overview); }
+  .mgmt-rank-row small { color: var(--muted); text-align: right; }
+  .mgmt-sec .manage-tools { margin-top: 0; }
+  @media (max-width: 420px) { .mgmt-nav-grp { flex: 1 1 auto; } .mgmt-tiles { grid-template-columns: 1fr 1fr; } .mgmt-rank-row { grid-template-columns: 1.4em 1.5em minmax(56px, 32%) 1fr auto 2.6em; gap: 4px; } }
 </style>
 </head>
 <body>
@@ -697,7 +749,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.24.2';
+const APP_VERSION = '1.25.0';
 const APP_DATE = '2027/01/01';
 function updateVersionLabel() { document.getElementById('app-ver').textContent = `${t('title')} v${APP_VERSION}（${APP_DATE}）`; document.getElementById('app-ver-home').textContent = t('overview'); }
 updateVersionLabel();
@@ -2567,7 +2619,12 @@ async function renderAdmin() {
 /* ---------- 總管理後台：儀表板、地圖、使用者、登入紀錄（代禱牆與設定在最後一頁） ---------- */
 let ATAB = 'dash', USAGE = null, UQ = '', USORT = 'last', UFILTER = 'all', UOPEN = '', EKIND = 'all';
 const ATABS = [['dash', 'adDash'], ['map', 'adMap'], ['users', 'adUsers'], ['log', 'adLog'], ['walls', 'adWalls']];
-function adminTabsHtml() { return `<div class="seg manage-tabs" role="tablist">${ATABS.map(([k, l]) => `<button type="button" role="tab" data-at="${k}" aria-selected="${ATAB === k}">${t(l)}</button>`).join('')}</div>`; }
+/* 後台分頁分成三類，各有色調：總覽（酒紅）、使用者（琥珀金）、代禱牆（橄欖綠） */
+const ATAB_GROUPS = [['overview', 'mgmtGrpOverview', ['dash', 'map']], ['people', 'mgmtGrpPeople', ['users', 'log']], ['walls', 'mgmtGrpWalls', ['walls']]];
+function adminTabsHtml() {
+  const label = Object.fromEntries(ATABS);
+  return `<div class="manage-tabs mgmt-nav" role="tablist">${ATAB_GROUPS.map(([g, l, tabs]) => `<div class="mgmt-nav-grp mgmt-tone-${g}" role="group" aria-label="${t(l)}"><span class="mgmt-nav-lbl" aria-hidden="true">${t(l)}</span>${tabs.map(k => `<button type="button" role="tab" data-at="${k}" aria-selected="${ATAB === k}">${t(label[k])}</button>`).join('')}</div>`).join('')}</div>`;
+}
 function bindAdminTabs() { document.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { ATAB = b.dataset.at; drawAdmin(); scrollTo(0, 0); }); }
 async function loadUsage(force) {
   if (USAGE && !force) return USAGE;
@@ -2590,19 +2647,78 @@ function hbarsHtml(obj, limit = 8) {
   const arr = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, limit), max = Math.max(1, ...arr.map(a => a[1]));
   return arr.length ? `<div class="hbars">${arr.map(([k, v]) => `<div class="hb"><span class="hb-k">${esc(k)}</span><span class="hb-bar"><i style="width:${Math.round(v / max * 100)}%"></i></span><b>${v}</b></div>`).join('')}</div>` : `<p class="muted">${t('noData')}</p>`;
 }
-function dashHtml(U) {
-  const k = U.kpi;
-  const tiles = [['adUsersTotal', k.users], ['adBound', k.bound], ['adToday', k.a1], ['ad7', k.a7], ['ad30', k.a30], ['adNew7', k.new7], ['adLogins7', k.logins7], ['adListers', k.listers], ['adCardUsers', k.cardUsers], ['adOldClaimed', k.oldClaimed], ['adPush', k.push || 0]];
-  return `<div class="stat-grid manage-kpi">${tiles.map(([l, v]) => `<div><b>${v}</b><span>${t(l)}</span></div>`).join('')}</div>
-    <section class="card manage-card"><h2>${t('adDaily')}</h2><p class="hint">${t('adDailyHint')}</p>
-      ${barsSvg(U.series.map(x => ({ k: x.d.slice(5).replace('-', '/'), v: x.users, dot: x.fresh > 0, title: `${x.d} ${t('adUsersN', { n: x.users })}・${t('adNewN', { n: x.fresh })}・${t('adLoginsN', { n: x.logins })}` })), { labelEvery: 5 })}</section>
-    <section class="card manage-card"><h2>${t('adHours')}</h2>${barsSvg(U.hours.map((v, i) => ({ k: String(i), v })), { labelEvery: 3, color: 'var(--g1, #C25B5B)' })}</section>
-    <section class="card manage-card"><h2>${t('adDevices')}</h2>${hbarsHtml(U.devs)}</section>
-    <section class="card manage-card"><h2>${t('adHows')}</h2>${hbarsHtml(U.hows)}</section>
-    <section class="card manage-card"><h2>${t('adCountries')}</h2>${hbarsHtml(Object.fromEntries(Object.entries(U.countries).map(([c, n]) => [countryName(c), n])))}</section>
-    <p class="hint">${t('adTrackHint', { n: k.tracked })}</p>`;
+/* ---------- 總管理後台 v1.25.0：分類色調、儀表板趨勢圖、世界分色地圖 ---------- */
+const mgmtHead = (tone, title, sub) => `<div class="mgmt-head mgmt-tone-${tone}"><h2>${t(title)}</h2>${sub ? `<span class="mgmt-head-sub">${sub}</span>` : ''}</div>`;
+function mgmtTiles(tone, items) {
+  return `<div class="mgmt-tiles mgmt-tone-${tone}">${items.map(([l, v]) => `<div class="mgmt-tile"><b>${Number(v) || 0}</b><span>${t(l)}</span></div>`).join('')}</div>`;
 }
-let WORLD = null;
+/* 每天使用人數（長條）＋新使用者（折線），近 30 天 */
+function trendSvg(series) {
+  const w = 340, h = 140, top = 8, items = series || [];
+  const max = Math.max(1, ...items.map(x => Math.max(x.users || 0, x.fresh || 0))), bw = w / Math.max(1, items.length);
+  const y = v => top + h - Math.round((v / max) * h);
+  const bars = items.map((x, i) => {
+    const bh = Math.max(h - (y(x.users || 0) - top), x.users ? 2 : 0), X = i * bw;
+    return `<g><title>${esc(x.d)} ${t('adUsersN', { n: x.users || 0 })}・${t('adNewN', { n: x.fresh || 0 })}・${t('adLoginsN', { n: x.logins || 0 })}</title><rect class="mgmt-trend-bar" x="${(X + bw * .18).toFixed(1)}" y="${(top + h - bh).toFixed(1)}" width="${(bw * .64).toFixed(1)}" height="${bh}" rx="2"/></g>`;
+  }).join('');
+  const pts = items.map((x, i) => `${(i * bw + bw / 2).toFixed(1)},${y(x.fresh || 0).toFixed(1)}`);
+  const dots = items.map((x, i) => x.fresh ? `<circle class="mgmt-trend-dot" cx="${(i * bw + bw / 2).toFixed(1)}" cy="${y(x.fresh).toFixed(1)}" r="3"/>` : '').join('');
+  const labels = items.map((x, i) => i % 5 === 0 || i === items.length - 1 ? `<text x="${(i * bw + bw / 2).toFixed(1)}" y="${top + h + 16}" text-anchor="middle" font-size="9" fill="var(--muted)">${esc(String(x.d).slice(5).replace('-', '/'))}</text>` : '').join('');
+  const grid = [0, .5, 1].map(f => `<line class="mgmt-trend-grid" x1="0" x2="${w}" y1="${(top + h * f).toFixed(1)}" y2="${(top + h * f).toFixed(1)}"/>`).join('');
+  return `<svg class="chart mgmt-trend" viewBox="0 0 ${w} ${top + h + 22}" role="img" aria-label="${t('mgmtTrend')}">${grid}${bars}${items.length ? `<polyline class="mgmt-trend-line" points="${pts.join(' ')}"/>` : ''}${dots}${labels}<text x="2" y="${top + 2}" font-size="9" fill="var(--muted)">${max}</text></svg>`;
+}
+function dashHtml(U) {
+  const k = U.kpi || {}, S = U.series || [];
+  const sum = f => S.reduce((a, x) => a + (x[f] || 0), 0);
+  const countries = countryUserCounts(U);
+  return `<section class="mgmt-sec mgmt-tone-users">${mgmtHead('users', 'mgmtCatUsers', t('adUsersN', { n: k.users || 0 }))}${mgmtTiles('users', [['adUsersTotal', k.users], ['adBound', k.bound], ['adNew7', k.new7], ['adOldClaimed', k.oldClaimed]])}</section>
+    <section class="mgmt-sec mgmt-tone-active">${mgmtHead('active', 'mgmtCatActive', '')}${mgmtTiles('active', [['adToday', k.a1], ['ad7', k.a7], ['ad30', k.a30], ['adLogins7', k.logins7]])}</section>
+    <section class="mgmt-sec mgmt-tone-prayer">${mgmtHead('prayer', 'mgmtCatPrayer')}${mgmtTiles('prayer', [['adListers', k.listers], ['adCardUsers', k.cardUsers]])}</section>
+    <section class="mgmt-sec mgmt-tone-remind">${mgmtHead('remind', 'mgmtCatRemind')}${mgmtTiles('remind', [['adPush', k.push || 0]])}</section>
+    <section class="mgmt-sec mgmt-tone-active">${mgmtHead('active', 'mgmtCatTrend')}
+      <div class="card manage-card mgmt-card"><h3>${t('mgmtTrend')}</h3><p class="hint">${t('mgmtTrendHint')}</p>
+        <div class="mgmt-legend"><span><i class="mgmt-lg-bar"></i>${t('mgmtLgUsers')}</span><span><i class="mgmt-lg-line"></i>${t('mgmtLgNew')}</span><span class="muted">${t('mgmtSum30', { u: sum('logins') + sum('opens'), n: sum('fresh') })}</span></div>
+        ${trendSvg(S)}
+        <h3 class="mgmt-sub">${t('mgmtNewTrend')}</h3>${barsSvg(S.map(x => ({ k: String(x.d).slice(5).replace('-', '/'), v: x.fresh || 0, title: `${x.d} ${t('adNewN', { n: x.fresh || 0 })}` })), { labelEvery: 5, h: 80, color: 'var(--g2)' })}</div>
+      <div class="mgmt-two">
+        <div class="card manage-card mgmt-card"><h3>${t('adHours')}</h3>${barsSvg((U.hours || []).map((v, i) => ({ k: String(i), v })), { labelEvery: 3, color: 'var(--mgmt-active)' })}</div>
+        <div class="card manage-card mgmt-card"><h3>${t('adDevices')}</h3>${hbarsHtml(U.devs)}</div>
+        <div class="card manage-card mgmt-card"><h3>${t('adHows')}</h3>${hbarsHtml(U.hows)}</div>
+      </div></section>
+    <section class="mgmt-sec mgmt-tone-overview">${mgmtHead('overview', 'mgmtCatGeo', t('mgmtCountryN', { n: Object.keys(countries).length }))}
+      <div class="card manage-card mgmt-card">${countryRankHtml(countries, 6)}<button type="button" class="btn small ghost mgmt-tomap" data-goto-map>${t('mgmtSeeMap')}</button></div></section>
+    <p class="hint">${t('adTrackHint', { n: k.tracked || 0 })}</p>`;
+}
+/* 每位使用者最後一次連線的國家（只有國別代碼與人數） */
+function countryUserCounts(U) {
+  const c = {};
+  (U.users || []).forEach(x => { const k = String(x.country || '').toUpperCase(); if (/^[A-Z]{2}$/.test(k)) c[k] = (c[k] || 0) + 1; });
+  if (!Object.keys(c).length) Object.entries(U.countries || {}).forEach(([k, n]) => { if (/^[A-Z]{2}$/i.test(k)) c[k.toUpperCase()] = n; });
+  return c;
+}
+/* 中華民國國旗：內嵌 SVG，不依賴系統 emoji 字型（部分 Android 不顯示 🇹🇼） */
+const TW_SUN_RAYS = ['30,5 34,20 26,20', '37.50,7.01 33.46,22 26.54,18', '42.99,12.50 32,23.46 28,16.54', '45,20 30,24 30,16', '42.99,27.50 28,23.46 32,16.54', '37.50,32.99 26.54,22 33.46,18', '30,35 26,20 34,20', '22.50,32.99 26.54,18 33.46,22', '17.01,27.50 28,16.54 32,23.46', '15,20 30,16 30,24', '17.01,12.50 32,16.54 28,23.46', '22.50,7.01 33.46,18 26.54,22'];
+function flagHtml(code) {
+  if (code === 'TW') return `<svg class="mgmt-flag" viewBox="0 0 120 80" aria-hidden="true" focusable="false"><path fill="#fe0000" d="M0 0h120v80H0z"/><path fill="#000094" d="M0 0h60v40H0z"/><g fill="#fff">${TW_SUN_RAYS.map(p => `<polygon points="${p}"/>`).join('')}</g><circle fill="#fff" stroke="#000094" cx="30" cy="20" r="8"/></svg>`;
+  if (!/^[A-Z]{2}$/.test(code || '')) return '<span class="mgmt-flag-emoji" aria-hidden="true">🌐</span>';
+  return `<span class="mgmt-flag-emoji" aria-hidden="true">${String.fromCodePoint(0x1F1E6 + code.charCodeAt(0) - 65, 0x1F1E6 + code.charCodeAt(1) - 65)}</span>`;
+}
+function countryRankHtml(counts, limit = 30) {
+  const arr = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit);
+  const total = Object.values(counts).reduce((a, b) => a + b, 0), max = Math.max(1, ...arr.map(a => a[1]));
+  if (!arr.length) return `<p class="muted">${t('adNoGeo')}</p>`;
+  return `<ol class="mgmt-rank">${arr.map(([c, v], i) => `<li class="mgmt-rank-row"><span class="mgmt-rank-no">${i + 1}</span><span class="mgmt-rank-flag">${flagHtml(c)}</span><span class="mgmt-rank-name">${esc(countryName(c))}</span><span class="hb-bar mgmt-rank-bar"><i style="width:${Math.round(v / max * 100)}%"></i></span><b>${v}</b><small>${total ? Math.round(v / total * 100) : 0}%</small></li>`).join('')}</ol>`;
+}
+const heatLevel = (n, max) => { if (n <= 0 || max <= 0) return 0; if (max === 1) return 3; return Math.max(1, Math.min(5, Math.ceil(Math.log1p(n) / Math.log1p(max) * 5))); };
+let WORLD = null, WCOUNTRIES = null;
+function choroplethHtml(counts) {
+  if (!WCOUNTRIES) return '';
+  const max = Math.max(0, ...Object.values(counts));
+  const paths = WCOUNTRIES.countries.map(c => { const n = counts[c.code] || 0, lv = heatLevel(n, max); return `<path d="${c.d}" class="mgmt-land${lv ? ' mgmt-heat-' + lv : ''}"><title>${esc(countryName(c.code))}${n ? '：' + t('adUsersN', { n }) : ''}</title></path>`; }).join('');
+  const dots = (WCOUNTRIES.dots || []).map(d => { const n = counts[d.code] || 0, lv = heatLevel(n, max); return `<circle cx="${d.x}" cy="${d.y}" r="4.5" class="mgmt-land mgmt-dot${lv ? ' mgmt-heat-' + lv : ''}"><title>${esc(countryName(d.code))}${n ? '：' + t('adUsersN', { n }) : ''}</title></circle>`; }).join('');
+  return `<svg class="geo-map mgmt-choro" viewBox="${esc(WCOUNTRIES.viewBox)}" role="img" aria-label="${t('mgmtChoro')}">${paths}${dots}</svg>
+    <div class="mgmt-legend mgmt-heat-legend"><span>${t('mgmtFew')}</span>${[1, 2, 3, 4, 5].map(l => `<i class="mgmt-heat-${l}"></i>`).join('')}<span>${t('mgmtMany')}</span></div>`;
+}
 function mapHtml(U) {
   if (!WORLD) return `<div id="manage-map">${loading()}</div>`;
   const wd = WORLD.world, tw = WORLD.taiwan, pts = U.geo || [];
@@ -2615,12 +2731,17 @@ function mapHtml(U) {
   const dot = (x, y, p) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r(p.users)}" class="geo-dot"><title>${esc(place(p) || '?')}：${t('adUsersN', { n: p.users })}・${t('adVisitsN', { n: p.n })}</title></circle>`;
   const cities = {}; pts.forEach(p => { const key = place(p) || '?'; const c = cities[key] = cities[key] || { users: 0, n: 0 }; c.users += p.users; c.n += p.n; });
   const list = Object.entries(cities).sort((a, b) => b[1].users - a[1].users).slice(0, 30);
-  return `<section class="card manage-card"><h2>${t('adWorld')}</h2>
-      <svg class="geo-map" viewBox="0 0 ${wd.w} ${wd.h}" role="img" aria-label="${t('adWorld')}"><rect width="${wd.w}" height="${wd.h}" class="geo-sea"/><path d="${wd.d}" class="geo-land"/>${pts.map(p => dot(wx(p.lon), wy(p.lat), p)).join('')}</svg></section>
-    <section class="card manage-card"><h2>${t('adTaiwan')}</h2>
-      <svg class="geo-map tw" viewBox="0 0 ${tw.w} ${tw.h}" role="img" aria-label="${t('adTaiwan')}"><rect width="${tw.w}" height="${tw.h}" class="geo-sea"/><path d="${tw.d}" class="geo-land"/>${pts.filter(inTw).map(p => dot(tX(p.lon), tY(p.lat), p)).join('')}</svg></section>
-    <section class="card manage-card"><h2>${t('adCities')}</h2>${list.length ? `<div class="hbars">${list.map(([c, v]) => `<div class="hb"><span class="hb-k">${esc(c)}</span><span class="hb-bar"><i style="width:${Math.round(v.users / list[0][1].users * 100)}%"></i></span><b>${v.users}</b></div>`).join('')}</div>` : `<p class="muted">${t('adNoGeo')}</p>`}
-      <p class="hint">${t('adGeoHint')}</p></section>`;
+  const counts = countryUserCounts(U), withC = Object.values(counts).reduce((a, b) => a + b, 0);
+  return `<section class="mgmt-sec mgmt-tone-overview">${mgmtHead('overview', 'mgmtChoro', t('mgmtGeoSummary', { c: Object.keys(counts).length, n: withC }))}
+      <div class="card manage-card mgmt-card">${choroplethHtml(counts)}<p class="hint">${t('mgmtChoroHint')}</p></div>
+      <div class="card manage-card mgmt-card"><h3>${t('mgmtCountryRank')}</h3>${countryRankHtml(counts)}</div></section>
+    <section class="mgmt-sec mgmt-tone-users">${mgmtHead('users', 'mgmtCatCities')}
+      <div class="card manage-card mgmt-card"><h3>${t('adWorld')}</h3>
+      <svg class="geo-map" viewBox="0 0 ${wd.w} ${wd.h}" role="img" aria-label="${t('adWorld')}"><rect width="${wd.w}" height="${wd.h}" class="geo-sea"/><path d="${wd.d}" class="geo-land"/>${pts.map(p => dot(wx(p.lon), wy(p.lat), p)).join('')}</svg></div>
+    <div class="card manage-card mgmt-card"><h3>${t('adTaiwan')}</h3>
+      <svg class="geo-map tw" viewBox="0 0 ${tw.w} ${tw.h}" role="img" aria-label="${t('adTaiwan')}"><rect width="${tw.w}" height="${tw.h}" class="geo-sea"/><path d="${tw.d}" class="geo-land"/>${pts.filter(inTw).map(p => dot(tX(p.lon), tY(p.lat), p)).join('')}</svg></div>
+    <div class="card manage-card mgmt-card"><h3>${t('adCities')}</h3>${list.length ? `<div class="hbars">${list.map(([c, v]) => `<div class="hb"><span class="hb-k">${esc(c)}</span><span class="hb-bar"><i style="width:${Math.round(v.users / list[0][1].users * 100)}%"></i></span><b>${v.users}</b></div>`).join('')}</div>` : `<p class="muted">${t('adNoGeo')}</p>`}
+      <p class="hint">${t('adGeoHint')}</p></div></section>`;
 }
 function usersHtml(U) {
   const q = UQ.trim().toLowerCase();
@@ -2630,7 +2751,7 @@ function usersHtml(U) {
   const sorts = { last: (a, b) => b.last - a.last, first: (a, b) => b.first - a.first, logins: (a, b) => (b.logins + b.opens) - (a.logins + a.opens), listed: (a, b) => b.listed - a.listed, card: (a, b) => b.card - a.card };
   list.sort(sorts[USORT] || sorts.last);
   const evs = id => U.events.filter(e => e.id === id).slice(0, 12);
-  return `<div class="manage-tools"><input class="inp" id="u-q" placeholder="${t('adUserSearch')}" value="${esc(UQ)}" aria-label="${t('search')}">
+  return `<section class="mgmt-sec mgmt-tone-people">${mgmtHead('people', 'adUsers', t('adUsersN', { n: U.users.length }))}<div class="manage-tools"><input class="inp" id="u-q" placeholder="${t('adUserSearch')}" value="${esc(UQ)}" aria-label="${t('search')}">
       <select class="inp" id="u-sort" aria-label="${t('adSort')}">${['last', 'first', 'logins', 'listed', 'card'].map(k => `<option value="${k}" ${USORT === k ? 'selected' : ''}>${t('adSort_' + k)}</option>`).join('')}</select></div>
     <div class="chips">${['all', 'bound', 'empty', 'listed', 'new', 'old'].map(k => `<button type="button" class="chip" data-uf="${k}" aria-pressed="${UFILTER === k}">${t('adF_' + k)}</button>`).join('')}</div>
     <p class="muted">${t('adShown', { n: list.length, all: U.users.length })} · <button type="button" class="linkish" id="u-csv">${t('adCsv')}</button></p>
@@ -2641,13 +2762,13 @@ function usersHtml(U) {
       <div class="au-actions"><button type="button" class="btn small ghost" data-uo="${esc(x.id)}" aria-expanded="${UOPEN === x.id}">${t(UOPEN === x.id ? 'adHideNames' : 'adViewNames')}</button></div>
       ${UOPEN === x.id ? userDetailHtml(x.id) : ''}
       ${UOPEN === x.id ? `<div class="au-log">${evs(x.id).length ? evs(x.id).map(e => `<div>${dt(e.t, true)} · ${e.kind === 'login' ? t('adKLogin') : t('adKOpen')} · ${esc([e.how, e.dev, place(e)].filter(Boolean).join(' · '))}</div>`).join('') : `<p class="muted">${t('adNoLog')}</p>`}</div>` : ''}
-    </div>`).join('') || `<p class="muted">${t('notFound')}</p>`}</div>`;
+    </div>`).join('') || `<p class="muted">${t('notFound')}</p>`}</div></section>`;
 }
 function logHtml(U) {
   const list = U.events.filter(e => EKIND === 'all' || e.kind === EKIND);
-  return `<div class="chips">${['all', 'login', 'open'].map(k => `<button type="button" class="chip" data-ek="${k}" aria-pressed="${EKIND === k}">${t('adE_' + k)}</button>`).join('')}</div>
+  return `<section class="mgmt-sec mgmt-tone-people">${mgmtHead('people', 'adLog')}<div class="chips">${['all', 'login', 'open'].map(k => `<button type="button" class="chip" data-ek="${k}" aria-pressed="${EKIND === k}">${t('adE_' + k)}</button>`).join('')}</div>
     <div class="manage-log">${list.slice(0, 300).map(e => `<div class="al"><span class="al-t">${dt(e.t, true)}</span><b>${esc(e.name)}</b><span class="tag${e.kind === 'login' ? '' : ' dim'}">${e.kind === 'login' ? t('adKLogin') : t('adKOpen')}</span><span class="muted">${esc([e.how, e.dev, place(e)].filter(Boolean).join(' · '))}</span></div>`).join('') || `<p class="muted">${t('adNoLog')}</p>`}</div>
-    <p class="hint">${t('adLogHint')}</p>`;
+    <p class="hint">${t('adLogHint')}</p></section>`;
 }
 let AUSER = {}, AUSER_REQ = {}, AUSER_SEQ = 0;
 /** 讀取單一使用者的後台資料（只存在記憶體；force 用於重新整理與重試） */
@@ -2717,8 +2838,10 @@ async function drawUsagePane() {
   const box = $('manage-pane');
   let U; try { U = await loadUsage(); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
   if (ATAB === 'map' && !WORLD) { try { WORLD = await fetch('lib/world.json').then(r => r.json()); } catch (e) {} }
+  if (ATAB === 'map' && !WCOUNTRIES) { try { WCOUNTRIES = await fetch('lib/world-countries.json').then(r => r.json()); } catch (e) {} }
   if (!$('manage-pane')) return;
   $('manage-pane').innerHTML = ATAB === 'dash' ? dashHtml(U) : ATAB === 'map' ? mapHtml(U) : ATAB === 'users' ? usersHtml(U) : logHtml(U);
+  document.querySelectorAll('[data-goto-map]').forEach(b => b.onclick = () => { ATAB = 'map'; drawAdmin(); scrollTo(0, 0); });
   if ($('u-q')) $('u-q').oninput = e => { UQ = e.target.value; const pos = e.target.selectionStart; drawUsagePane().then(() => { const x = $('u-q'); if (x) { x.focus(); x.setSelectionRange(pos, pos); } }); };
   if ($('u-sort')) $('u-sort').onchange = e => { USORT = e.target.value; drawUsagePane(); };
   document.querySelectorAll('[data-uf]').forEach(b => b.onclick = () => { UFILTER = b.dataset.uf; drawUsagePane(); });
@@ -2769,21 +2892,24 @@ function drawAdmin() {
   const s = ADMIN.stats, q = AFILTER.trim();
   const list = ADMIN.walls.filter(w => !q || w.title.includes(q) || (w.creator || '').includes(q));
   view(`<div class="subbar"><button class="back" id="back">‹ ${t('walls')}</button><h1>${t('adminTitle')}</h1><span></span></div>${adminTabsHtml()}
-    <div class="stat-grid">
+    <section class="mgmt-sec mgmt-tone-walls">${mgmtHead('walls', 'mgmtCatWalls')}
+    <div class="stat-grid mgmt-wallstats">
       <div><b>${s.walls}</b><span>${t('walls')} (${t('open')} ${s.open})</span></div>
       <div><b>${s.names}</b><span>${t('gospelNames')}</span></div>
       <div><b>${s.fillers}</b><span>${t('contributors')}</span></div>
       <div><b>${s.cardUsers}</b><span>${t('card')} (${s.cardNames})</span></div>
     </div>
     <p class="hint">${t('cardPrivacy')}</p>
+    <input class="inp" id="a-q" placeholder="${t('adminSearch')}" value="${esc(AFILTER)}" style="margin:12px 0 8px" aria-label="${t('search')}">
+    <div class="sel-head"><label class="m-all"><input type="checkbox" id="a-all" ${list.length && list.every(w => WSEL.has(w.id)) ? 'checked' : ''}> ${t('selectAll')}</label><button class="btn small ghost" id="a-copy">${t('copyStats')}</button></div>
+    ${selBarHtml('a-sel', WSEL.size)}
+    <div id="a-list">${list.length ? wallRows(list, { selectable: true, showCreator: true, peek: true }) : `<p class="muted">${t('notFound')}</p>`}</div></section>
+    <section class="mgmt-sec mgmt-tone-remind">${mgmtHead('remind', 'mgmtCatSettings')}
     <div class="old-box"><p><b>${t('oldMigration')}</b>: ${i18n.language === 'en' ? `Imported ${(ADMIN.old || {}).lists || 0} old lists; ${(ADMIN.old || {}).claimed || 0} have been restored with a sync code. ${t('oldStats')}` : `已匯入 ${(ADMIN.old || {}).lists || 0} 份舊名單，其中 ${(ADMIN.old || {}).claimed || 0} 份已用同步碼接回。${t('oldStats')}`} </p>
       <label class="btn small" for="a-old">${t('importOldFile')}</label><input type="file" id="a-old" accept=".json,application/json" hidden></div>
     <div class="old-box"><p><b>${t('webLogin')}</b>: <span id="a-wl">${WEB_LOGIN ? t('enabled') : t('notConfigured')}</span>. ${t('secretInstructions')}</p>
       <div class="sync-row"><input class="inp" id="a-secret" type="password" placeholder="${t('secretPlaceholder')}" autocomplete="off" spellcheck="false"><button class="btn small send" id="a-secret-go">${t('save')}</button></div></div>
-    <input class="inp" id="a-q" placeholder="${t('adminSearch')}" value="${esc(AFILTER)}" style="margin:12px 0 8px" aria-label="${t('search')}">
-    <div class="sel-head"><label class="m-all"><input type="checkbox" id="a-all" ${list.length && list.every(w => WSEL.has(w.id)) ? 'checked' : ''}> ${t('selectAll')}</label><button class="btn small ghost" id="a-copy">${t('copyStats')}</button></div>
-    ${selBarHtml('a-sel', WSEL.size)}
-    <div id="a-list">${list.length ? wallRows(list, { selectable: true, showCreator: true, peek: true }) : `<p class="muted">${t('notFound')}</p>`}</div>`);
+    </section>`);
   $('back').onclick = () => { WSEL.clear(); TAB = 'walls'; go({ view: 'tabs' }); };
   $('a-q').oninput = e => { AFILTER = e.target.value; const pos = e.target.selectionStart; drawAdmin(); const x = $('a-q'); x.focus(); x.setSelectionRange(pos, pos); };
   $('a-secret-go').onclick = async () => {

@@ -97,9 +97,11 @@ test('admin backend HTML uses manage- instead of ad- and renders tabs, charts, s
   assert.ok(tabs.includes('儀表板') && tabs.includes('地圖') && tabs.includes('使用者') && tabs.includes('登入紀錄') && tabs.includes('代禱牆與設定'));
 
   const dash = vm.runInContext(`dashHtml(${json})`, ctx);
-  assert.ok(dash.includes('manage-kpi'));
-  const dashSections = dash.match(/<section\b[^>]*\bclass="[^"]*\bmanage-card\b[^"]*"/g) || [];
+  for (const tone of ['users', 'active', 'prayer', 'remind']) assert.ok(dash.includes(`mgmt-sec mgmt-tone-${tone}`), tone);
+  assert.ok(dash.includes('mgmt-trend') && dash.includes('mgmt-trend-line'), 'trend');
+  const dashSections = dash.match(/<div\b[^>]*\bclass="[^"]*\bmanage-card\b[^"]*"/g) || [];
   assert.equal(dashSections.length, 5, '儀表板要有 5 個圖表區塊');
+  assert.equal((dash.match(/class="mgmt-tile"/g) || []).length, 11, 'tiles');
   for (const key of ['adDaily', 'adHours', 'adDevices', 'adHows', 'adCountries']) {
     assert.ok(vm.runInContext(`t(${JSON.stringify(key)})`, ctx).length > 0, key);
   }
@@ -123,12 +125,16 @@ test('admin backend HTML uses manage- instead of ad- and renders tabs, charts, s
   assert.ok(mapLoading.includes('id="manage-map"'));
 
   const map = vm.runInContext(`WORLD = ${JSON.stringify(fakeWorld)}; mapHtml(${json})`, ctx);
-  const mapSections = map.match(/<section\b[^>]*\bclass="[^"]*\bmanage-card\b[^"]*"/g) || [];
-  assert.equal(mapSections.length, 3, '地圖要有世界、台灣、城市 3 個區塊');
+  const mapSections = map.match(/<div\b[^>]*\bclass="[^"]*\bmanage-card\b[^"]*"/g) || [];
+  assert.equal(mapSections.length, 5, 'map sections');
+  const choro = vm.runInContext(`WCOUNTRIES = { viewBox: '0 0 960 460', dots: [], countries: [{ code: 'TW', d: 'M0 0h1v1z' }, { code: 'US', d: 'M1 1h1v1z' }] }; mapHtml(${json})`, ctx);
+  assert.ok(choro.includes('mgmt-choro') && choro.includes('mgmt-heat-'));
+  assert.ok(choro.includes('mgmt-flag'), 'TW svg flag');
+  assert.ok(choro.includes('mgmt-rank-row'));
   assert.ok(map.includes('geo-map'));
   assert.ok(map.includes('台中'));
 
-  const all = [tabs, dash, users, log, mapLoading, map].join('\n');
+  const all = [tabs, dash, users, log, mapLoading, map, choro].join('\n');
   const { classes, ids } = attrsOf(all);
   assert.equal(classes.has('ad-tabs'), false, '不可使用 EasyList 封鎖的 ad-tabs');
   assert.equal(classes.has('ad-card'), false, '不可使用 EasyList 封鎖的 ad-card');
@@ -139,12 +145,12 @@ test('admin backend HTML uses manage- instead of ad- and renders tabs, charts, s
   const manageClasses = [...classes].filter(c => c.startsWith('manage-'));
   assert.ok(manageClasses.includes('manage-tabs'));
   assert.ok(manageClasses.includes('manage-card'));
-  assert.ok(manageClasses.includes('manage-kpi'));
+  assert.ok(all.includes('mgmt-tile'));
   assert.ok(manageClasses.includes('manage-tools'));
   assert.ok(manageClasses.includes('manage-users'));
   assert.ok(manageClasses.includes('manage-user'));
   assert.ok(manageClasses.includes('manage-log'));
-  for (const c of ['manage-tabs', 'manage-card', 'manage-kpi', 'manage-tools', 'manage-user', 'manage-log']) {
+  for (const c of ['manage-tabs', 'manage-card', 'manage-tools', 'manage-user', 'manage-log']) {
     assert.ok(manageClasses.includes(c), c);
     assert.ok(new RegExp(`\\.${c}(?![\\w-])`).test(styleText), `缺少 .${c} 的 CSS`);
   }
@@ -153,4 +159,43 @@ test('admin backend HTML uses manage- instead of ad- and renders tabs, charts, s
     assert.ok(html.includes(`id="${id}"`) || html.includes(`'${id}'`), id);
   }
   assert.equal(/\.ad-(?:tabs|card|kpi|log|map|pane|refresh|tools|user|users)\b/.test(styleText), false);
+});
+
+// v1.25.0：套用 EasyList／EasyPrivacy／uBlock 的外觀篩選規則，確認後台各分頁的區塊不會被藏起來
+const FILTER_DIR = process.env.LPW_FILTER_DIR || '/workspace/lpw-admin-user-names/filters';
+test('admin redesign markup avoids ad-like names and EasyList cosmetic selectors', () => {
+  const ctx = frontend();
+  const U = fakeUsage();
+  U.users[0].country = 'TW'; U.users[1].country = 'US';
+  const json = JSON.stringify(U);
+  vm.runInContext(`WORLD = ${JSON.stringify(fakeWorld)}; WCOUNTRIES = { viewBox: '0 0 960 460', dots: [], countries: [{ code: 'TW', d: 'M0 0h1v1z' }] };`, ctx);
+  const parts = { tabs: 'adminTabsHtml()', dash: `dashHtml(${json})`, map: `mapHtml(${json})`, users: `usersHtml(${json})`, log: `logHtml(${json})` };
+  const htmls = Object.fromEntries(Object.entries(parts).map(([k, e]) => [k, vm.runInContext(e, ctx)]));
+  assert.equal((htmls.tabs.match(/class="mgmt-nav-grp /g) || []).length, 3, '分頁要分成 3 類');
+  assert.ok(htmls.users.includes('mgmt-tone-people') && htmls.log.includes('mgmt-tone-people'));
+  assert.ok(htmls.users.includes('data-uo='), '查看名字按鈕要保留');
+  const { classes, ids } = attrsOf(Object.values(htmls).join('\n'));
+  const bad = /^(ad|ads|adv|advert|adsense|banner|sponsor|promo)([-_]|$)|(^|[-_])(ads|advert|banner|sponsor)([-_]|$)/i;
+  for (const c of classes) assert.equal(bad.test(c), false, `class 可能被廣告攔截：${c}`);
+  for (const id of ids) assert.equal(bad.test(id), false, `id 可能被廣告攔截：${id}`);
+  let files = [];
+  try { files = fs.readdirSync(FILTER_DIR).filter(f => f.endsWith('.txt')).map(f => path.join(FILTER_DIR, f)); } catch (e) {}
+  if (!files.length) return;
+  const sels = new Set();
+  for (const f of files) for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
+    const i = line.indexOf('##');
+    if (i < 0 || line.includes('#@#')) continue;
+    const dom = line.slice(0, i), sel = line.slice(i + 2);
+    if (sel.startsWith('+js') || sel.startsWith('^')) continue;
+    if (!dom || dom.split(',').includes('praywall.pages.dev') || (dom.startsWith('~') && !dom.includes('praywall.pages.dev'))) sels.add(sel);
+  }
+  const hits = [];
+  for (const sel of sels) {
+    const m = sel.match(/^[.#][A-Za-z_][\w-]*/);
+    if (!m) continue;
+    const name = m[0].slice(1);
+    if (sel[0] === '.' ? classes.has(name) : ids.has(name)) hits.push(sel);
+  }
+  assert.deepEqual(hits, [], '後台 class/id 命中廣告攔截規則');
+  assert.ok(sels.size > 1000, '篩選清單應該有載入');
 });
