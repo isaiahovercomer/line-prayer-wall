@@ -19,7 +19,7 @@ with sync_playwright() as P:
     M.go('?tab=walls',3500); M.click('[data-tab="admin"]',3500)
     for tab in ['dash','map','users','log','walls']:
         M.click(f'[data-at="{tab}"]',2500); M.pg.screenshot(path=f'/tmp/ad-{tab}.png', full_page=True)
-        print(tab, M.text('#ad-pane')[:160].replace('\n',' ') if tab!='walls' else M.text()[:80].replace('\n',' '))
+        print(tab, M.text('#manage-pane')[:160].replace('\n',' ') if tab!='walls' else M.text()[:80].replace('\n',' '))
     M.click('[data-at="users"]',1500); M.click('[data-uo]',800); print('展開使用者:', M.text('.au-log')[:120])
     M.check_errors('後台')
     # 一般人不能看

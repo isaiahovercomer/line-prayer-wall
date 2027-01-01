@@ -47,7 +47,7 @@ with sync_playwright() as P:
     if '王大明' in d and '陳美玲' in d and '台中一區福音牆' in d: ok('管理員','點使用者看到他在牆上列的名字')
     else: issue('管理員','使用者細節沒有名字', d)
     if '21:05' in d: ok('管理員','看得到提醒時間')
-    M.click('[data-at="dash"]',2000); print('KPI:', M.text('.ad-kpi').replace('\n',' ')[-60:])
+    M.click('[data-at="dash"]',2000); print('KPI:', M.text('.manage-kpi').replace('\n',' ')[-60:])
     M.click('[data-at="walls"]',2500); M.click('[data-peek]',1200); wn=M.text('.w-names'); print('牆的名字:', wn.replace('\n',' '))
     if '王大明' in wn: ok('管理員','代禱牆「看名字」展開名單')
     else: issue('管理員','代禱牆看不到名字', wn)
