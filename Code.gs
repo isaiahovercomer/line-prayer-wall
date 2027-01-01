@@ -998,22 +998,47 @@ function adminUsage() {
   };
 }
 
-/* ---------- 總管理：點開某位使用者，看他在各代禱牆列的名字 ----------
-   個人代禱卡只有本人看得到，這裏只給人數。 */
+/* ---------- 總管理：點開某位使用者，看他在各代禱牆列的名字和個人代禱卡 ----------
+   只有總管理者可以使用（doPost 的 requirePublisher）；個人代禱卡只有本人和總管理者看得到，一般使用者看不到。
+   這裏只讀取該 uid 的資料，不新增欄位，也不回傳同步碼、通行證或舊站資料。 */
 function adminUser(uid) {
   uid = String(uid || ''); if (!/^U[0-9a-f]{32}$/.test(uid)) throw new Error('找不到這位使用者');
   const walls = {}; rows(SH.WALLS).forEach(r => { walls[String(r[W.ID])] = r; });
   const title = id => walls[id] ? String(walls[id][W.TITLE]) : '（已刪除的代禱牆）';
+  const statusOf = id => {
+    const r = walls[id];
+    if (!r) return 'deleted';
+    return (r[W.OPEN] === '' ? true : isTrue(r[W.OPEN])) ? 'open' : 'closed';
+  };
+  const mine = rows(SH.NAMES).filter(r => String(r[N.UID]) === uid);
+  const onWall = {};
+  mine.forEach(r => { onWall[String(r[N.NAME])] = 1; });
   const byWall = {};
-  rows(SH.NAMES).filter(r => String(r[N.UID]) === uid).forEach(r => {
-    const id = String(r[N.WALL]), w = byWall[id] = byWall[id] || { id, title: title(id), exists: !!walls[id], names: [] };
+  mine.forEach(r => {
+    const id = String(r[N.WALL]), status = statusOf(id);
+    const w = byWall[id] = byWall[id] || { id, title: title(id), exists: !!walls[id], status, open: status === 'open', names: [] };
     w.names.push({ name: String(r[N.NAME]), group: String(r[N.GROUP]), time: r[N.TIME] instanceof Date ? r[N.TIME].getTime() : 0 });
   });
-  const joined = joinedRows().slice(1).filter(r => String(r[0]) === uid).map(r => ({ id: String(r[1]), title: title(String(r[1])), role: String(r[5] || '') === 'admin' ? 'admin' : '' })).filter(w => walls[w.id]);
-  const created = Object.keys(walls).filter(id => creatorOf(walls[id]) === uid).map(id => ({ id, title: title(id) }));
-  const card = readCard(uid);
+  const joined = joinedRows().slice(1).filter(r => String(r[0]) === uid).map(r => ({ id: String(r[1]), title: title(String(r[1])), status: statusOf(String(r[1])), role: String(r[5] || '') === 'admin' ? 'admin' : '' })).filter(w => walls[w.id]);
+  const created = Object.keys(walls).filter(id => creatorOf(walls[id]) === uid).map(id => ({ id, title: title(id), status: statusOf(id) }));
+  // 個人代禱卡（「代禱卡」工作表）：只讀取這位使用者的那一列，沒有就不建立
+  const csh = sheet(SH.CARDS);
+  let card = null, cardUpdatedAt = 0, cardCount = 0;
+  if (csh) {
+    const cdata = csh.getDataRange().getValues();
+    for (let i = 1; i < cdata.length; i++) {
+      if (String(cdata[i][0]) !== uid) continue;
+      const c = cleanCard(parseJson(cdata[i][2], null));
+      const at = cdata[i][3];
+      cardUpdatedAt = at instanceof Date ? at.getTime() : (typeof at === 'number' ? at : 0);
+      const days = c.days.map((d, day) => ({ weekday: day, cat: d.cat, names: d.names.map(name => ({ name, onWall: !!onWall[name] })) }));
+      card = { updatedAt: cardUpdatedAt, days };
+      cardCount = days.reduce((s, d) => s + d.names.length, 0);
+      break;
+    }
+  }
   const push = pushRows().filter(r => String(r[P.UID]) === uid).map(r => ({ time: String(r[P.TIME]), on: isTrue(r[P.ON]), dev: String(r[P.DEV] || ''), last: String(r[P.LAST] || '') }));
-  return { listed: Object.values(byWall), joined, created, cardCount: card ? card.days.reduce((s, d) => s + d.names.length, 0) : 0, push };
+  return { listed: Object.values(byWall), joined, created, card, cardCount, cardUpdatedAt, push };
 }
 
 /* ---------- 每日禱告提醒（Web Push） ----------
