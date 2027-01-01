@@ -119,7 +119,7 @@
 - 隱私變更：個人代禱卡原本只有本人看得到，現在本人與總管理者看得到（總管理後台點選使用者）；一般使用者、代禱牆建立者、協助管理者都看不到（`adminUser` 仍用 `requirePublisher`）
 - `adminUser` 回傳：原本牆上列名（每個名字有 `time`、`group`，牆有 `status`: open／closed／deleted）＋ `card`（`updatedAt`、`days` 依星期／類別分組，名字有 `onWall` 是否也在牆上）＋ `cardCount`、`cardUpdatedAt`；只回傳該 uid 的資料，不含同步碼／通行證／舊站資料；`adminOverview`／`adminUsage` 仍只給人數，不洩漏卡片內容
 - 前端：使用者摘要整列可點、`aria-expanded`；個人代禱卡在列名前面；牆上名字顯示填寫時間與排；錯誤可重試；重新整理清除 `AUSER` 快取並重載目前展開的使用者；`setSession` 切換帳號或登出時清 `AUSER`／`ADMIN`／`USAGE` 等記憶體快取（不寫 localStorage／sessionStorage）
-- 隱私文字：`editHint`、`alsoCardHelp`、`privateNames`、`cardPrivacy`、`adCardCount` 改為「本人與總管理者看得到，一般使用者看不到」
+- 隱私文字：`editHint`、`alsoCardHelp`、`privateNames`、`cardPrivacy`、`adCardCount`、`myVisitsNote` 統一顯示「本人和系統看得到」，不寫出總管理者
 - 測試：`tests/admin-user-names.test.js`、`node --test tests/*.test.js`
 
 ## 還沒做／待確認

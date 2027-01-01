@@ -307,7 +307,7 @@ test('frontend keeps old backend count-only card view and offers retry on error'
   vm.runInContext(`AUSER[${JSON.stringify(uid)}] = ${JSON.stringify(data)};`, ctx);
   const detail = vm.runInContext(`userDetailHtml(${JSON.stringify(uid)})`, ctx);
   assert.ok(detail.includes('代禱卡上有 2 個名字'));
-  assert.ok(detail.includes('只有本人和總管理者看得到內容'));
+  assert.ok(detail.includes('只有本人和系統看得到內容'));
   assert.equal(detail.includes('最後更新'), false);
   assert.ok(detail.includes('牆上的名字'));
   assert.ok(detail.includes('一排'));
