@@ -659,6 +659,28 @@
   .ad-log .al { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
   .ad-log .al .muted { grid-column: 1 / -1; font-size: 12px; }
   .al-t { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .au-detail { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 8px; font-size: 13px; }
+  .au-detail h3 { font-size: 13px; margin: 8px 0 4px; color: var(--muted); font-weight: 600; }
+  .au-wall { margin: 6px 0 10px; }
+  .au-wall > button { font-weight: 700; }
+  .au-names { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .au-names span { background: var(--paper, #FAF6EE); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; }
+  .au-names small { color: var(--muted); margin-left: 4px; }
+  .w-peek { margin: 0 0 0 auto; align-self: center; }
+  .wall-item.selectable { flex-wrap: wrap; }
+  .w-names { flex-basis: 100%; }
+  .w-names { grid-column: 1 / -1; width: 100%; border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 6px; font-size: 13px; }
+  .w-names .wg { margin: 4px 0 8px; }
+  .w-names .wg b { font-size: 12px; color: var(--muted); }
+  .rm-sheet { position: fixed; inset: 0; z-index: 60; background: rgba(20, 20, 30, .45); display: flex; align-items: flex-end; justify-content: center; animation: rmIn .2s ease-out; }
+  .rm-box { background: var(--sheet); color: var(--ink); width: min(520px, 100%); border-radius: 22px 22px 0 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0,0,0,.2); }
+  .rm-box h2 { margin: 0 0 6px; font-size: 19px; }
+  .rm-box .bell { font-size: 34px; line-height: 1; }
+  .rm-box .actions { margin-top: 14px; }
+  .rm-time { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-weight: 600; }
+  .rm-time input { font: inherit; font-size: 22px; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper, #fff); color: var(--ink); min-height: 44px; }
+  @keyframes rmIn { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .rm-sheet { animation: none; } }
 </style>
 </head>
 <body>
@@ -671,7 +693,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.22.0';
+const APP_VERSION = '1.23.0';
 const APP_DATE = '2027/01/01';
 function updateVersionLabel() { document.getElementById('app-ver').textContent = `${t('title')} v${APP_VERSION}（${APP_DATE}）`; document.getElementById('app-ver-home').textContent = t('overview'); }
 updateVersionLabel();
@@ -2450,7 +2472,8 @@ function bindManage(w, redraw) {
 
 /* ---------- 代禱牆清單的選取模式（我建立的／總管理後台共用） ---------- */
 let WSEL = new Set(), WSELECTING = false;
-function wallRows(list, { selectable, showCreator }) {
+const APEEK = new Set();
+function wallRows(list, { selectable, showCreator, peek }) {
   return list.map(w => `<div class="wall-item ${selectable ? 'selectable' : ''}" style="${themeVars(themeOf(w))}">
       ${selectable ? `<input type="checkbox" class="w-check" data-ws="${esc(w.id)}" ${WSEL.has(w.id) ? 'checked' : ''} aria-label="${t('select')} ${esc(w.title)}">` : ''}
       <button type="button" class="w-open" data-open="${esc(w.id)}">
@@ -2458,6 +2481,7 @@ function wallRows(list, { selectable, showCreator }) {
         <span class="meta"><span class="state ${w.open ? '' : 'off'}">${w.open ? t('open') : t('closed')}</span><span>${w.total} ${t('friends')}</span><span>${w.filled} ${t('groupsFilled')}・${w.unfilled} ${t('groupsEmpty')}</span>${w.memberCount !== undefined ? `<span>${w.memberCount} ${t('members')}</span>` : ''}</span>
         <span class="meta"><span>${esc(w.created)}</span>${showCreator ? `<span>${t('creatorLabel')}${esc(w.creator || '—')}</span>` : ''}</span>
       </button>
+      ${peek && w.total ? `<button type="button" class="btn small ghost w-peek" data-peek="${esc(w.id)}" aria-expanded="${APEEK.has(w.id)}">${t(APEEK.has(w.id) ? 'adHideNames' : 'adShowNames')}</button>${APEEK.has(w.id) ? wallNamesHtml(w) : ''}` : ''}
     </div>`).join('');
 }
 const selBarHtml = (id, n) => `<div class="sel-bar" id="${id}"><span>${t('selected')} <b>${n}</b></span>
@@ -2543,7 +2567,7 @@ function hbarsHtml(obj, limit = 8) {
 }
 function dashHtml(U) {
   const k = U.kpi;
-  const tiles = [['adUsersTotal', k.users], ['adBound', k.bound], ['adToday', k.a1], ['ad7', k.a7], ['ad30', k.a30], ['adNew7', k.new7], ['adLogins7', k.logins7], ['adListers', k.listers], ['adCardUsers', k.cardUsers], ['adOldClaimed', k.oldClaimed]];
+  const tiles = [['adUsersTotal', k.users], ['adBound', k.bound], ['adToday', k.a1], ['ad7', k.a7], ['ad30', k.a30], ['adNew7', k.new7], ['adLogins7', k.logins7], ['adListers', k.listers], ['adCardUsers', k.cardUsers], ['adOldClaimed', k.oldClaimed], ['adPush', k.push || 0]];
   return `<div class="stat-grid ad-kpi">${tiles.map(([l, v]) => `<div><b>${v}</b><span>${t(l)}</span></div>`).join('')}</div>
     <section class="card ad-card"><h2>${t('adDaily')}</h2><p class="hint">${t('adDailyHint')}</p>
       ${barsSvg(U.series.map(x => ({ k: x.d.slice(5).replace('-', '/'), v: x.users, dot: x.fresh > 0, title: `${x.d} ${t('adUsersN', { n: x.users })}・${t('adNewN', { n: x.fresh })}・${t('adLoginsN', { n: x.logins })}` })), { labelEvery: 5 })}</section>
@@ -2587,8 +2611,9 @@ function usersHtml(U) {
     <p class="muted">${t('adShown', { n: list.length, all: U.users.length })} · <button type="button" class="linkish" id="u-csv">${t('adCsv')}</button></p>
     <div class="ad-users">${list.slice(0, 300).map(x => `<div class="ad-user${UOPEN === x.id ? ' open' : ''}">
       <button type="button" class="au-head" data-uo="${esc(x.id)}"><b>${esc(x.name)}</b><span class="muted">${ago(x.last)}</span></button>
-      <div class="au-tags">${x.card ? `<span class="tag">${t('card')} ${x.card}</span>` : ''}${x.listed ? `<span class="tag">${t('adListed')} ${x.listed}</span>` : ''}${x.joined ? `<span class="tag">${t('adJoined')} ${x.joined}</span>` : ''}${x.created ? `<span class="tag">${t('adCreated')} ${x.created}</span>` : ''}${x.old ? `<span class="tag">${t('adOld')}</span>` : ''}${!(x.card || x.joined || x.listed || x.created) ? `<span class="tag dim">${t('adOnlyLogin')}</span>` : ''}</div>
+      <div class="au-tags">${x.card ? `<span class="tag">${t('card')} ${x.card}</span>` : ''}${x.listed ? `<span class="tag">${t('adListed')} ${x.listed}</span>` : ''}${x.joined ? `<span class="tag">${t('adJoined')} ${x.joined}</span>` : ''}${x.created ? `<span class="tag">${t('adCreated')} ${x.created}</span>` : ''}${x.old ? `<span class="tag">${t('adOld')}</span>` : ''}${x.push ? `<span class="tag">🔔 ${esc(x.push)}</span>` : ''}${!(x.card || x.joined || x.listed || x.created) ? `<span class="tag dim">${t('adOnlyLogin')}</span>` : ''}</div>
       <p class="au-meta">${[x.dev, place(x), t('adLoginCount', { n: x.logins }), x.activeDays ? t('adDaysN', { n: x.activeDays }) : '', `${t('adFirst')} ${dt(x.first)}`].filter(Boolean).map(esc).join(' · ')}</p>
+      ${UOPEN === x.id ? userDetailHtml(x.id) : ''}
       ${UOPEN === x.id ? `<div class="au-log">${evs(x.id).length ? evs(x.id).map(e => `<div>${dt(e.t, true)} · ${e.kind === 'login' ? t('adKLogin') : t('adKOpen')} · ${esc([e.how, e.dev, place(e)].filter(Boolean).join(' · '))}</div>`).join('') : `<p class="muted">${t('adNoLog')}</p>`}</div>` : ''}
     </div>`).join('') || `<p class="muted">${t('notFound')}</p>`}</div>`;
 }
@@ -2597,6 +2622,26 @@ function logHtml(U) {
   return `<div class="chips">${['all', 'login', 'open'].map(k => `<button type="button" class="chip" data-ek="${k}" aria-pressed="${EKIND === k}">${t('adE_' + k)}</button>`).join('')}</div>
     <div class="ad-log">${list.slice(0, 300).map(e => `<div class="al"><span class="al-t">${dt(e.t, true)}</span><b>${esc(e.name)}</b><span class="tag${e.kind === 'login' ? '' : ' dim'}">${e.kind === 'login' ? t('adKLogin') : t('adKOpen')}</span><span class="muted">${esc([e.how, e.dev, place(e)].filter(Boolean).join(' · '))}</span></div>`).join('') || `<p class="muted">${t('adNoLog')}</p>`}</div>
     <p class="hint">${t('adLogHint')}</p>`;
+}
+let AUSER = {};
+function userDetailHtml(uid) {
+  const d = AUSER[uid];
+  if (!d || d === 'loading') return `<div class="au-detail">${loading()}</div>`;
+  if (d.error) return `<div class="au-detail"><p class="muted">${esc(d.error)}</p></div>`;
+  const wallBtn = w => w.exists === false ? `<b>${esc(w.title)}</b>` : `<button type="button" class="linkish" data-aw="${esc(w.id)}">${esc(w.title)}</button>`;
+  const listed = d.listed.length ? d.listed.map(w => `<div class="au-wall">${wallBtn(w)} <span class="muted">（${w.names.length}）</span>
+      <div class="au-names">${w.names.map(n => `<span>${esc(n.name)}<small>${esc(n.group)}</small></span>`).join('')}</div></div>`).join('') : `<p class="muted">${t('none')}</p>`;
+  const others = [...d.created.map(w => ({ ...w, k: 'adCreated' })), ...d.joined.filter(j => !d.created.some(c => c.id === j.id)).map(w => ({ ...w, k: w.role === 'admin' ? 'adCoAdmin' : 'adJoined' }))];
+  return `<div class="au-detail">
+    <h3>${t('adListedNames')}</h3>${listed}
+    ${others.length ? `<h3>${t('adWallsOf')}</h3><div class="au-names">${others.map(w => `<span>${wallBtn({ ...w, exists: true })}<small>${t(w.k)}</small></span>`).join('')}</div>` : ''}
+    <h3>${t('card')}</h3><p class="muted">${t('adCardCount', { n: d.cardCount })}</p>
+    <h3>${t('rmTitle')}</h3><p class="muted">${d.push.length ? d.push.map(p => `${esc(p.time)} · ${esc(p.dev || '?')}${p.last ? ` · ${t('rmLast')} ${esc(p.last)}` : ''}`).join('<br>') : t('rmOff')}</p>
+  </div>`;
+}
+function wallNamesHtml(w) {
+  const groups = (w.list || []).filter(g => g.names.length);
+  return `<div class="w-names">${groups.length ? groups.map(g => `<div class="wg"><b>${esc(g.name)}（${g.names.length}）</b><div class="au-names">${g.names.map(n => `<span>${esc(n.name)}${n.by ? `<small>${esc(n.by)}</small>` : ''}</span>`).join('')}</div></div>`).join('') : `<p class="muted">${t('none')}</p>`}</div>`;
 }
 async function drawUsagePane() {
   const box = $('ad-pane');
@@ -2608,7 +2653,11 @@ async function drawUsagePane() {
   if ($('u-sort')) $('u-sort').onchange = e => { USORT = e.target.value; drawUsagePane(); };
   document.querySelectorAll('[data-uf]').forEach(b => b.onclick = () => { UFILTER = b.dataset.uf; drawUsagePane(); });
   document.querySelectorAll('[data-ek]').forEach(b => b.onclick = () => { EKIND = b.dataset.ek; drawUsagePane(); });
-  document.querySelectorAll('[data-uo]').forEach(b => b.onclick = () => { UOPEN = UOPEN === b.dataset.uo ? '' : b.dataset.uo; drawUsagePane(); });
+  document.querySelectorAll('[data-uo]').forEach(b => b.onclick = () => {
+    UOPEN = UOPEN === b.dataset.uo ? '' : b.dataset.uo; drawUsagePane();
+    if (UOPEN && !AUSER[UOPEN]) { const id = UOPEN; AUSER[id] = 'loading'; api('adminUser', { uid: id }).then(r => { AUSER[id] = r; }).catch(e => { AUSER[id] = { error: e.message }; }).then(() => { if (UOPEN === id && ATAB === 'users') drawUsagePane(); }); }
+  });
+  document.querySelectorAll('[data-aw]').forEach(b => b.onclick = () => { const id = b.dataset.aw, w = ADMIN && ADMIN.walls.find(x => x.id === id); if (w) updateLocal(w); go({ view: 'detail', id, from: 'admin' }); });
   if ($('u-csv')) $('u-csv').onclick = () => {
     const cols = ['name', 'first', 'last', 'logins', 'activeDays', 'dev', 'city', 'country', 'card', 'listed', 'joined', 'created', 'old'];
     const cell = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
@@ -2640,7 +2689,7 @@ function drawAdmin() {
     <input class="inp" id="a-q" placeholder="${t('adminSearch')}" value="${esc(AFILTER)}" style="margin:12px 0 8px" aria-label="${t('search')}">
     <div class="sel-head"><label class="m-all"><input type="checkbox" id="a-all" ${list.length && list.every(w => WSEL.has(w.id)) ? 'checked' : ''}> ${t('selectAll')}</label><button class="btn small ghost" id="a-copy">${t('copyStats')}</button></div>
     ${selBarHtml('a-sel', WSEL.size)}
-    <div id="a-list">${list.length ? wallRows(list, { selectable: true, showCreator: true }) : `<p class="muted">${t('notFound')}</p>`}</div>`);
+    <div id="a-list">${list.length ? wallRows(list, { selectable: true, showCreator: true, peek: true }) : `<p class="muted">${t('notFound')}</p>`}</div>`);
   $('back').onclick = () => { WSEL.clear(); TAB = 'walls'; go({ view: 'tabs' }); };
   $('a-q').oninput = e => { AFILTER = e.target.value; const pos = e.target.selectionStart; drawAdmin(); const x = $('a-q'); x.focus(); x.setSelectionRange(pos, pos); };
   $('a-secret-go').onclick = async () => {
@@ -2667,6 +2716,7 @@ function drawAdmin() {
   $('a-copy').onclick = () => copyText([`${document.title} | ${t('statistics')}`, `${t('walls')} ${s.walls} (${t('open')} ${s.open})`, `${t('gospelNames')} ${s.names}, ${t('contributors')} ${s.fillers}`, `${t('cardUsers')} ${s.cardUsers} (${s.cardNames} ${t('namesCount')})`, '', ...ADMIN.walls.map(w => `・${w.title} (${w.creator || '—'}) ${w.total} ${t('peopleUnit')} · ${w.open ? t('open') : t('closed')}`)].join('\n'), t('copiedStats'));
   bindWallRows($('a-list'), id => { const w = ADMIN.walls.find(x => x.id === id); if (w) updateLocal(w); go({ view: 'detail', id, from: 'admin' }); }, drawAdmin);
   bindSelBar('a-sel', async () => { ADMIN = await api('adminOverview').catch(() => ADMIN); drawAdmin(); });
+  document.querySelectorAll('[data-peek]').forEach(b => b.onclick = () => { const id = b.dataset.peek; APEEK.has(id) ? APEEK.delete(id) : APEEK.add(id); const y = scrollY; drawAdmin(); scrollTo(0, y); });
   bindAdminTabs();
 }
 
@@ -2725,6 +2775,7 @@ async function platformFlow() {
   const first = () => {
     if (manageId && WALLS.some(w => w.id === manageId)) { TAB = 'walls'; go({ view: 'detail', id: manageId }); }
     else { render(); if (!PARAMS.has('notour')) maybeStartTour(); }
+    setTimeout(maybeAskReminder, 2500); setTimeout(rmSync, 6000);
   };
   if (cached && cached.me && cachedCard) {
     ME = cached.me; WALLS = cached.walls || []; CARD = cachedCard; setBaseCard(CARD); ON_WALL = (cx && cx.onWall) || {}; JOINED = (cx && cx.walls) || [];
@@ -2822,7 +2873,7 @@ function render() {
         : WALLS.length ? `<button role="tab" aria-selected="false" data-tab="mine"><span class="ti admin" aria-hidden="true"></span>${t('manage')}</button>` : ''}
     </nav>
     <div id="panel"></div>
-    <footer class="page-foot">${isStandalone() ? '' : `<button class="link" id="install-link">${t('install')}</button>`}${GUEST ? `<button class="link" data-login>${t('login')}</button>` : `<button class="link" onclick="myDataFlow()">${t('personal')}</button>`}</footer>
+    <footer class="page-foot">${isStandalone() ? '' : `<button class="link" id="install-link">${t('install')}</button>`}${GUEST ? `<button class="link" data-login>${t('login')}</button>` : `<button class="link" id="rm-link">${t('rmLink')}</button><button class="link" onclick="myDataFlow()">${t('personal')}</button>`}</footer>
     ${TAB === 'new' && !GUEST ? `<div class="dock"><div class="inner"><button class="btn send" id="send">${ICON_SEND}${t('send')}</button></div></div>` : ''}`);
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
     if (TAB === 'card' && CARD_MODE === 'edit' && b.dataset.tab !== 'card') return toast(t('editFirst'));
@@ -2833,6 +2884,7 @@ function render() {
   const cur = document.querySelector('.tabs [aria-selected="true"]'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('help').onclick = () => startTour(TAB === 'card' ? CARD_TOUR : TOUR_STEPS);
   if ($('install-link')) $('install-link').onclick = startInstall;
+  if ($('rm-link')) $('rm-link').onclick = () => reminderFlow();
   if (GUEST && TAB !== 'card') return guestLocked(TAB === 'new' ? t('createWall') : t('walls'));
   if (TAB === 'new') renderCompose(); else if (TAB === 'walls') renderWallsTab(); else renderCard();
 }
@@ -3058,6 +3110,7 @@ async function myDataFlow() {
       ${d.entries.length ? `<ul class="mylist">${d.entries.map(e => `<li>${esc(e.name)}<br><span class="muted small">${esc(e.wall)}・${esc(e.group)}・${esc(e.time)}</span></li>`).join('')}</ul>` : `<p class="muted" data-i18n="none">${t('none')}</p>`}
       <p><b data-i18n="card">${t('card')}</b>：${d.cardCount || 0} <span data-i18n="privateNames">${t('privateNames')}</span></p>
       <p><b>${t('myVisits')}</b>：${d.visits || 0}　<span class="muted">${t('myVisitsNote')}</span></p>
+      <p><b>${t('rmTitle')}</b>：${d.reminders ? t('rmDevicesN', { n: d.reminders }) : t('rmOff')}　<span class="muted">${t('rmMyNote')}</span></p>
       ${d.walls.length ? `<p class="muted small">${d.walls.length} (${esc(d.walls.join('、'))}) — <span data-i18n="profileWalls">${t('profileWalls')}</span></p>` : ''}
       <button class="btn danger" id="del-me" style="margin-top:10px" data-i18n="deleteMyData">${t('deleteMyData')}</button>
     </div>${back}</section>`);
@@ -3066,6 +3119,132 @@ async function myDataFlow() {
     try { await api('deleteMyData'); setSession(null); view(`<section class="solo"><div class="msg-card"><div style="font-size:34px">✓</div><h1 data-i18n="deleted">${t('deleted')}</h1><p data-i18n="removedData">${t('removedData')}</p></div>${back}</section>`); }
     catch (e) { toast(e.message); $('del-me').disabled = false; }
   });
+}
+
+/* ================= 每日禱告提醒（Web Push） =================
+   只有手機瀏覽器（Android Chrome 等）和加入主畫面的 App（iPhone 要 iOS 16.4 以上）收得到；LINE 裏面的瀏覽器不支援。
+   訂閱存在後端「通知」工作表，後端每 5 分鐘檢查一次，到了設定的時間就送。通知只寫今天要為幾位禱告，不寫名字。 */
+const PUSH_OK = (() => { try { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:'; } catch (e) { return false; } })();
+const RM = { ASK: 'pw.push.ask', EP: 'pw.push.ep', TIME: 'pw.push.time' };
+const rmGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const rmSet = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} };
+/** 這台裝置能不能收通知：'' 可以；'line' 在 LINE 裏；'ios' iPhone 要先加入主畫面；'old' 瀏覽器不支援 */
+function rmWhy() {
+  if (IN_LIFF_UA || IN_LINE_APP) return 'line';
+  if (IOS && !STANDALONE) return 'ios';
+  return PUSH_OK ? '' : 'old';
+}
+function b64ToBytes(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+async function swReg() {
+  const reg = await Promise.race([navigator.serviceWorker.getRegistration().then(r => r || navigator.serviceWorker.register('sw.js')), new Promise((_, no) => setTimeout(() => no(new Error(t('rmNoSw'))), 8000))]);
+  return reg.active ? reg : await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error(t('rmNoSw'))), 8000))]);
+}
+async function rmCurrentSub() { if (!PUSH_OK) return null; try { const reg = await navigator.serviceWorker.getRegistration(); return reg ? await reg.pushManager.getSubscription() : null; } catch (e) { return null; } }
+const rmTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Taipei'; } catch (e) { return 'Asia/Taipei'; } };
+async function rmEnable(time) {
+  if (DEMO) { rmSet(RM.EP, 'demo'); rmSet(RM.TIME, time); return { time }; }
+  const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error(t(perm === 'denied' ? 'rmDenied' : 'rmNotAllowed'));
+  const st = await api('pushStatus', { endpoint: rmGet(RM.EP) });
+  const reg = await swReg();
+  let sub = await reg.pushManager.getSubscription();
+  const key = b64ToBytes(st.publicKey);
+  if (sub && sub.options && sub.options.applicationServerKey) {   // 金鑰換過就重新訂閱
+    const old = new Uint8Array(sub.options.applicationServerKey);
+    if (old.length !== key.length || old.some((b, i) => b !== key[i])) { await sub.unsubscribe().catch(() => {}); sub = null; }
+  }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  const r = await api('pushSubscribe', { sub: sub.toJSON(), time, tz: rmTz(), lang: i18n.language, dev: devLabel() });
+  rmSet(RM.EP, sub.endpoint); rmSet(RM.TIME, r.time); rmSet(RM.ASK, 'done');
+  return r;
+}
+async function rmDisable() {
+  const ep = rmGet(RM.EP);
+  if (ep && !DEMO) await api('pushSettings', { endpoint: ep, off: true }).catch(() => {});
+  const sub = await rmCurrentSub(); if (sub) await sub.unsubscribe().catch(() => {});
+  rmSet(RM.EP, ''); rmSet(RM.TIME, '');
+}
+/** 打開網頁時：已開啟通知但訂閱換了（瀏覽器更新等）就悄悄補登記 */
+async function rmSync() {
+  if (DEMO || GUEST || !getSession() || rmWhy() || Notification.permission !== 'granted' || !rmGet(RM.TIME)) return;
+  const sub = await rmCurrentSub();
+  if (sub && sub.endpoint === rmGet(RM.EP)) return;
+  try { await rmEnable(rmGet(RM.TIME)); } catch (e) {}
+}
+/** 登入後問一次要不要開啟提醒（「以後再說」7 天後再問，最多問 3 次） */
+function maybeAskReminder() {
+  if (GUEST || !getSession() && !DEMO || ROUTE.view !== 'tabs' || TOUR || PENDING_IMPORT || MIGRATING || CARD_MODE !== 'view' || document.querySelector('.rm-sheet, .tour-pop')) return;
+  if (PARAMS.has('notour') && !PARAMS.has('askrm')) return;
+  const ask = rmGet(RM.ASK); if (ask === 'done' || ask === 'never') return;
+  const [n, at] = (ask || '0,0').split(',').map(Number);
+  if (n >= 3 || Date.now() - at < 7 * 864e5) return;
+  const why = rmWhy();
+  if (why === 'old') return;
+  if (!why && (Notification.permission === 'denied' || rmGet(RM.TIME))) return;
+  rmSet(RM.ASK, `${n + 1},${Date.now()}`);
+  reminderSheet(why);
+}
+function reminderSheet(why) {
+  const box = document.createElement('div'); box.className = 'rm-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'rm-h');
+  const time = rmGet(RM.TIME) || '07:00';
+  box.innerHTML = `<div class="rm-box"><div class="bell" aria-hidden="true">🔔</div><h2 id="rm-h">${t('rmAskTitle')}</h2>
+    <p class="muted">${t(why === 'line' ? 'rmAskLine' : why === 'ios' ? 'rmAskIos' : 'rmAskText')}</p>
+    ${why ? '' : `<label class="rm-time">${t('rmEveryDay')} <input type="time" id="rm-t" value="${esc(time)}" step="300"></label>`}
+    <div class="actions">${why === 'line' ? `<button class="btn send" id="rm-go">${t(IOS ? 'rmHowHome' : 'rmOpenBrowser')}</button>` : why === 'ios' ? `<button class="btn send" id="rm-go">${t('rmHowHome')}</button>` : `<button class="btn send" id="rm-go">${t('rmTurnOn')}</button>`}
+      <button class="btn ghost" id="rm-later">${t('rmLater')}</button></div>
+    ${why ? '' : `<p class="hint">${t('rmPrivacy')}</p>`}</div>`;
+  document.body.appendChild(box);
+  const close = () => { box.remove(); document.removeEventListener('keydown', esc_); };
+  const esc_ = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', esc_);
+  box.addEventListener('click', e => { if (e.target === box) close(); });
+  box.querySelector('#rm-later').onclick = close;
+  const go = box.querySelector('#rm-go'); go.focus();
+  go.onclick = async () => {
+    if (why === 'line') { close(); if (IOS) return startInstall(); location.href = location.origin + location.pathname + '?openExternalBrowser=1'; return; }
+    if (why === 'ios') { close(); return startInstall(); }
+    go.disabled = true; go.textContent = t('saving');
+    try { const r = await rmEnable(box.querySelector('#rm-t').value || '07:00'); close(); toast(t('rmOnToast', { time: r.time })); }
+    catch (e) { go.disabled = false; go.textContent = t('rmTurnOn'); toast(e.message); }
+  };
+}
+/** 頁尾「禱告提醒」：設定時間、測試、關閉 */
+async function reminderFlow() {
+  resetTheme();
+  const why = rmWhy(), on = !!rmGet(RM.TIME) && (DEMO || (PUSH_OK && Notification.permission === 'granted'));
+  const time = rmGet(RM.TIME) || '07:00';
+  const back = `<button class="btn ghost" id="rm-back" style="margin-top:12px">${t('backPlatform')}</button>`;
+  view(`<section class="solo"><div class="msg-card" style="text-align:left">
+    <div class="bell" style="font-size:34px" aria-hidden="true">🔔</div>
+    <h1>${t('rmTitle')}</h1>
+    <p class="muted">${t('rmIntro')}</p>
+    ${why ? `<p class="posted" style="text-align:left">${t(why === 'line' ? 'rmAskLine' : why === 'ios' ? 'rmAskIos' : 'rmOld')}</p>
+      ${why === 'old' ? '' : `<button class="btn send" id="rm-go">${t(why === 'line' && !IOS ? 'rmOpenBrowser' : 'rmHowHome')}</button>`}`
+    : `<p><b>${on ? t('rmOnState', { time }) : t('rmOff')}</b></p>
+      ${PUSH_OK && Notification.permission === 'denied' ? `<p class="posted" style="text-align:left">${t('rmDenied')}</p>` : ''}
+      <label class="rm-time">${t('rmEveryDay')} <input type="time" id="rm-t" value="${esc(time)}" step="300"></label>
+      <div class="actions"><button class="btn send" id="rm-save">${on ? t('rmSaveTime') : t('rmTurnOn')}</button>
+        ${on ? `<button class="btn" id="rm-test">${t('rmTest')}</button><button class="btn ghost" id="rm-off">${t('rmTurnOff')}</button>` : ''}</div>
+      <p class="hint">${t('rmPrivacy')}</p><p class="hint">${t('rmPerDevice')}</p>`}
+  </div>${back}</section>`);
+  $('rm-back').onclick = () => { ROUTE = { view: 'tabs' }; render(); };
+  if ($('rm-go')) $('rm-go').onclick = () => { if (why === 'line' && !IOS) location.href = location.origin + location.pathname + '?openExternalBrowser=1'; else startInstall(); };
+  if ($('rm-save')) $('rm-save').onclick = async () => {
+    const b = $('rm-save'); b.disabled = true; b.textContent = t('saving');
+    const v = $('rm-t').value || '07:00';
+    try {
+      if (on && !DEMO) { const r = await api('pushSettings', { endpoint: rmGet(RM.EP), time: v, tz: rmTz() }).catch(e => /找不到|not found/i.test(e.message) ? rmEnable(v) : Promise.reject(e)); rmSet(RM.TIME, r.time); toast(t('rmOnToast', { time: r.time })); }
+      else { const r = await rmEnable(v); toast(t('rmOnToast', { time: r.time })); }
+      reminderFlow();
+    } catch (e) { toast(e.message); b.disabled = false; b.textContent = on ? t('rmSaveTime') : t('rmTurnOn'); }
+  };
+  if ($('rm-test')) $('rm-test').onclick = async () => {
+    const b = $('rm-test'); b.disabled = true;
+    try { if (!DEMO) await api('pushTest', { endpoint: rmGet(RM.EP) }); toast(t('rmTestSent')); }
+    catch (e) { toast(e.message); if (/失效|expired/i.test(e.message)) { rmSet(RM.EP, ''); rmSet(RM.TIME, ''); reminderFlow(); } }
+    b.disabled = false;
+  };
+  if ($('rm-off')) $('rm-off').onclick = () => armThen($('rm-off'), t('rmOffConfirm'), async () => { await rmDisable(); toast(t('rmOffToast')); reminderFlow(); });
 }
 
 /* ================= 安裝到手機桌面（PWA） ================= */

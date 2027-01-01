@@ -92,6 +92,11 @@ function doPost(e) {
       case 'adminOverview': requirePublisher(user); out = { ok: true, ...adminOverview(user) }; break;
       case 'adminUsage':  requirePublisher(user); out = { ok: true, ...adminUsage() }; break;
       case 'ping':        out = { ok: true, ...logVisit(user, req) }; break;
+      case 'adminUser':   requirePublisher(user); out = { ok: true, ...adminUser(req.uid) }; break;
+      case 'pushStatus':  out = { ok: true, ...pushStatus(user, req.endpoint) }; break;
+      case 'pushSubscribe': out = { ok: true, ...pushSubscribe(user, req) }; break;
+      case 'pushSettings': out = { ok: true, ...pushSettings(user, req) }; break;
+      case 'pushTest':    out = { ok: true, ...pushTest(user, req.endpoint) }; break;
       case 'claimOld':    out = { ok: true, ...claimOld(user, req.code) }; break;
       case 'importOld':   requirePublisher(user); out = { ok: true, ...importOld(req.lists) }; break;
       case 'myData':      out = { ok: true, ...myData(user) }; break;
@@ -430,7 +435,8 @@ function myData(user) {
   const cardCount = card ? card.days.reduce((s, d) => s + d.names.length, 0) : 0;
   const vsh = SpreadsheetApp.getActive().getSheetByName(VISIT.SHEET);
   const visits = vsh ? vsh.getDataRange().getValues().slice(1).filter(r => String(r[1]) === user.userId).length : 0;
-  return { displayName: user.displayName, entries, walls, cardCount, visits };
+  const reminders = pushRows().filter(r => String(r[0]) === user.userId).length;
+  return { displayName: user.displayName, entries, walls, cardCount, visits, reminders };
 }
 
 function deleteMyData(user) {
@@ -447,6 +453,8 @@ function deleteMyData(user) {
     for (let i = sd.length - 1; i >= 1; i--) if (String(sd[i][1]) === user.userId) { try { CacheService.getScriptCache().remove('ss_' + sd[i][0]); } catch (e) {} ssh.deleteRow(i + 1); }
     const lsh = SpreadsheetApp.getActive().getSheetByName(VISIT.SHEET);   // 登入紀錄
     if (lsh) { const ld = lsh.getDataRange().getValues(); for (let i = ld.length - 1; i >= 1; i--) if (String(ld[i][1]) === user.userId) lsh.deleteRow(i + 1); }
+    const psh = SpreadsheetApp.getActive().getSheetByName(PUSH.SHEET);   // 禱告提醒
+    if (psh) { const pd = psh.getDataRange().getValues(); for (let i = pd.length - 1; i >= 1; i--) if (String(pd[i][0]) === user.userId) psh.deleteRow(i + 1); }
     const osh = SpreadsheetApp.getActive().getSheetByName(OLD.SHEET); // 舊代禱卡：只清掉「接回者」紀錄，舊名單本身屬於同步碼持有人
     if (osh && osh.getLastRow() > 1) {
       const o = osh.getRange(2, 6, osh.getLastRow() - 1, 2).getValues();
@@ -975,7 +983,9 @@ function adminUsage() {
   // 舊站接回
   const osh = ss.getSheetByName(OLD.SHEET);
   if (osh && osh.getLastRow() > 1) osh.getRange(2, 6, osh.getLastRow() - 1, 1).getValues().forEach(r => { const m = /\((U[0-9a-f]{32})\)/.exec(String(r[0])); if (m) { const x = u(m[1], String(r[0]).replace(/\s*\(U[0-9a-f]+\)\s*$/, '')); if (x) x.old = true; } });
-  const users = Object.values(U).map(x => ({ id: x.id, name: x.name || '（沒有名稱）', first: x.first, last: x.last, logins: x.logins || x.sessions || 0, opens: x.opens, activeDays: Object.keys(x.days).length, dev: x.dev, how: x.how, country: x.country, city: x.city, card: x.card, listed: x.listed, joined: x.joined, created: x.created, old: x.old, lastOpen: x.lastOpen }))
+  // 禱告提醒
+  pushRows().forEach(r => { const x = u(r[P.UID], r[P.NAME]); if (x && isTrue(r[P.ON])) { x.push = x.push || cleanTime(r[P.TIME]); } });
+  const users = Object.values(U).map(x => ({ push: x.push || '', id: x.id, name: x.name || '（沒有名稱）', first: x.first, last: x.last, logins: x.logins || x.sessions || 0, opens: x.opens, activeDays: Object.keys(x.days).length, dev: x.dev, how: x.how, country: x.country, city: x.city, card: x.card, listed: x.listed, joined: x.joined, created: x.created, old: x.old, lastOpen: x.lastOpen }))
     .sort((a, b) => b.last - a.last);
   const series = [];
   for (let i = 29; i >= 0; i--) { const d = new Date(now - i * DAY), k = dayKey(d), v = daily[k]; series.push({ d: k, users: v ? Object.keys(v.users).length : 0, logins: v ? v.logins : 0, opens: v ? v.opens : 0, fresh: users.filter(x => x.first && dayKey(new Date(x.first)) === k).length }); }
@@ -984,6 +994,140 @@ function adminUsage() {
     users, events,
     geo: Object.values(geo).map(g => ({ lat: g.lat, lon: g.lon, city: g.city, country: g.country, n: g.n, users: Object.keys(g.users).length })),
     series, devs, hows, hours, countries,
-    kpi: { users: users.length, bound: users.filter(x => x.card || x.joined || x.listed || x.created).length, a1: active(1), a7: active(7), a30: active(30), new7: users.filter(x => x.first && now - x.first < 7 * DAY).length, logins7: visits.filter(r => r[3] === 'login' && r[0] instanceof Date && now - r[0].getTime() < 7 * DAY).length, listers: users.filter(x => x.listed).length, cardUsers: users.filter(x => x.card).length, oldClaimed: users.filter(x => x.old).length, tracked: visits.length },
+    kpi: { users: users.length, bound: users.filter(x => x.card || x.joined || x.listed || x.created).length, a1: active(1), a7: active(7), a30: active(30), new7: users.filter(x => x.first && now - x.first < 7 * DAY).length, logins7: visits.filter(r => r[3] === 'login' && r[0] instanceof Date && now - r[0].getTime() < 7 * DAY).length, listers: users.filter(x => x.listed).length, cardUsers: users.filter(x => x.card).length, oldClaimed: users.filter(x => x.old).length, tracked: visits.length, push: users.filter(x => x.push).length },
   };
+}
+
+/* ---------- 總管理：點開某位使用者，看他在各代禱牆列的名字 ----------
+   個人代禱卡只有本人看得到，這裏只給人數。 */
+function adminUser(uid) {
+  uid = String(uid || ''); if (!/^U[0-9a-f]{32}$/.test(uid)) throw new Error('找不到這位使用者');
+  const walls = {}; rows(SH.WALLS).forEach(r => { walls[String(r[W.ID])] = r; });
+  const title = id => walls[id] ? String(walls[id][W.TITLE]) : '（已刪除的代禱牆）';
+  const byWall = {};
+  rows(SH.NAMES).filter(r => String(r[N.UID]) === uid).forEach(r => {
+    const id = String(r[N.WALL]), w = byWall[id] = byWall[id] || { id, title: title(id), exists: !!walls[id], names: [] };
+    w.names.push({ name: String(r[N.NAME]), group: String(r[N.GROUP]), time: r[N.TIME] instanceof Date ? r[N.TIME].getTime() : 0 });
+  });
+  const joined = joinedRows().slice(1).filter(r => String(r[0]) === uid).map(r => ({ id: String(r[1]), title: title(String(r[1])), role: String(r[5] || '') === 'admin' ? 'admin' : '' })).filter(w => walls[w.id]);
+  const created = Object.keys(walls).filter(id => creatorOf(walls[id]) === uid).map(id => ({ id, title: title(id) }));
+  const card = readCard(uid);
+  const push = pushRows().filter(r => String(r[P.UID]) === uid).map(r => ({ time: String(r[P.TIME]), on: isTrue(r[P.ON]), dev: String(r[P.DEV] || ''), last: String(r[P.LAST] || '') }));
+  return { listed: Object.values(byWall), joined, created, cardCount: card ? card.days.reduce((s, d) => s + d.names.length, 0) : 0, push };
+}
+
+/* ---------- 每日禱告提醒（Web Push） ----------
+   訂閱存在隱藏工作表「通知」；「觸發條件」每 5 分鐘跑一次 pushTick，時間到了就請 Cloudflare 的 /api/push 加密送出。
+   VAPID 金鑰第一次用時由 /api/push 產生，存在指令碼屬性，不出現在程式碼裏。 */
+const PUSH = { SHEET: '通知', HEAD: ['LINE userId', 'LINE名稱', 'endpoint', 'p256dh', 'auth', '提醒時間', '開啟', '時區', '語言', '裝置', '最後送出', '建立', '更新'], SENDER: 'https://praywall.pages.dev/api/push', MAX_PER_USER: 5 };
+const P = { UID: 0, NAME: 1, EP: 2, KEY: 3, AUTH: 4, TIME: 5, ON: 6, TZ: 7, LANG: 8, DEV: 9, LAST: 10, CREATED: 11, UPDATED: 12 };
+function pushSheet() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(PUSH.SHEET);
+  if (!sh) { sh = ss.insertSheet(PUSH.SHEET); sh.appendRow(PUSH.HEAD); sh.setFrozenRows(1); sh.hideSheet(); }
+  return sh;
+}
+function pushRows() { const sh = SpreadsheetApp.getActive().getSheetByName(PUSH.SHEET); return sh ? sh.getDataRange().getValues().slice(1) : []; }
+function vapid() {
+  const props = PropertiesService.getScriptProperties();
+  let v = parseJson(props.getProperty('VAPID') || '', null);
+  if (v && v.publicKey && v.privateJwk) return v;
+  return withLock(() => {
+    v = parseJson(props.getProperty('VAPID') || '', null);
+    if (v && v.publicKey && v.privateJwk) return v;
+    const res = UrlFetchApp.fetch(PUSH.SENDER, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ op: 'keys' }), muteHttpExceptions: true });
+    const k = parseJson(res.getContentText(), {});
+    if (!k.ok || !k.publicKey) throw new Error('通知服務暫時無法使用，請稍後再試');
+    v = { publicKey: k.publicKey, privateJwk: k.privateJwk, subject: 'https://praywall.pages.dev' };
+    props.setProperty('VAPID', JSON.stringify(v));
+    return v;
+  });
+}
+function cleanTime(s) { if (s instanceof Date) s = Utilities.formatDate(s, tz(), 'HH:mm'); const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(s || '').trim()); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '07:00'; }
+function cleanTz(s) { s = String(s || '').trim(); if (!/^[A-Za-z_]+(\/[A-Za-z0-9_+\-]+){0,2}$/.test(s)) return tz(); try { Utilities.formatDate(new Date(), s, 'HH'); return s; } catch (e) { return tz(); } }
+function findPush(sh, endpoint) { const d = sh.getDataRange().getValues(); for (let i = 1; i < d.length; i++) if (String(d[i][P.EP]) === endpoint) return { i: i + 1, row: d[i] }; return { i: 0, row: null }; }
+function validSub(sub) {
+  const ep = String(sub && sub.endpoint || ''), k = (sub && sub.keys) || {};
+  if (!/^https:\/\/[a-z0-9.\-]+\.(googleapis\.com|mozilla\.com|push\.apple\.com|notify\.windows\.com|mozaws\.net)\//i.test(ep) || ep.length > 900) throw new Error('這個瀏覽器的通知設定無法使用');
+  if (!/^[A-Za-z0-9_\-=]{40,120}$/.test(String(k.p256dh || '')) || !/^[A-Za-z0-9_\-=]{10,40}$/.test(String(k.auth || ''))) throw new Error('這個瀏覽器的通知設定無法使用');
+  return { ep, key: String(k.p256dh), auth: String(k.auth) };
+}
+function pushSubscribe(user, req) {
+  const s = validSub(req.sub);
+  return withLock(() => {
+    const sh = pushSheet(), f = findPush(sh, s.ep), now = new Date();
+    const row = [user.userId, sheetText(user.displayName), s.ep, s.key, s.auth, "'" + cleanTime(req.time), true, cleanTz(req.tz), req.lang === 'en' ? 'en' : 'zh', sheetText(clip(req.dev, 30)), f.row ? "'" + String(f.row[P.LAST] || '') : '', f.row ? f.row[P.CREATED] : now, now];
+    if (f.i) sh.getRange(f.i, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+    // 同一個人太多台裝置：刪掉最久沒更新的
+    const d = sh.getDataRange().getValues(), mine = [];
+    for (let i = 1; i < d.length; i++) if (String(d[i][P.UID]) === user.userId) mine.push({ i: i + 1, t: d[i][P.UPDATED] instanceof Date ? d[i][P.UPDATED].getTime() : 0 });
+    mine.sort((a, b) => a.t - b.t).slice(0, Math.max(0, mine.length - PUSH.MAX_PER_USER)).map(x => x.i).sort((a, b) => b - a).forEach(i => sh.deleteRow(i));
+    return { time: cleanTime(req.time), on: true };
+  });
+}
+function pushSettings(user, req) {
+  return withLock(() => {
+    const sh = pushSheet(), f = findPush(sh, String(req.endpoint || ''));
+    if (!f.row || String(f.row[P.UID]) !== user.userId) throw new Error('找不到這台裝置的提醒，請重新開啟');
+    if (req.off) { sh.deleteRow(f.i); return { on: false }; }
+    const time = cleanTime(req.time);
+    sh.getRange(f.i, P.TIME + 1, 1, 3).setValues([["'" + time, true, cleanTz(req.tz || f.row[P.TZ])]]);
+    sh.getRange(f.i, P.UPDATED + 1).setValue(new Date());
+    return { time, on: true };
+  });
+}
+function pushStatus(user, endpoint) {
+  const r = pushRows().find(x => String(x[P.EP]) === String(endpoint || '') && String(x[P.UID]) === user.userId);
+  return { publicKey: vapid().publicKey, mine: r ? { time: String(r[P.TIME]), on: isTrue(r[P.ON]) } : null, devices: pushRows().filter(x => String(x[P.UID]) === user.userId).length };
+}
+const DAY_ZH = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'], DAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function reminderText(uid, lang, zone) {
+  const wd = Number(Utilities.formatDate(new Date(), zone, 'u')) % 7;   // 1＝週一…7＝週日
+  const card = readCard(uid), d = card && card.days[wd], n = d ? d.names.length : 0;
+  const cat = d ? String(d.cat || '') : '';
+  if (lang === 'en') return { title: 'Time to pray', body: n ? `${DAY_EN[wd]}: pray for the ${n} name${n > 1 ? 's' : ''} on your card today.` : 'Open your prayer card and pray for your friends.' };
+  return { title: '禱告的時候到了', body: n ? `今天${DAY_ZH[wd]}${cat ? '（' + cat + '）' : ''}，為代禱卡上的 ${n} 位禱告。` : '打開代禱卡，為你的朋友禱告。' };
+}
+function sendPushes(list) {   // list: [{ row, payload }]
+  if (!list.length) return [];
+  const v = vapid(), out = [];
+  for (let i = 0; i < list.length; i += 100) {
+    const part = list.slice(i, i + 100);
+    const res = UrlFetchApp.fetch(PUSH.SENDER, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ op: 'send', vapid: v, messages: part.map(x => ({ endpoint: x.row[P.EP], p256dh: x.row[P.KEY], auth: x.row[P.AUTH], payload: JSON.stringify(x.payload), ttl: 3 * 3600 })) }) });
+    const r = parseJson(res.getContentText(), {});
+    part.forEach((x, k) => out.push(r.ok && r.results ? r.results[k] : { status: res.getResponseCode() || 500 }));
+  }
+  return out;
+}
+function pushTest(user, endpoint) {
+  const sh = pushSheet(), f = findPush(sh, String(endpoint || ''));
+  if (!f.row || String(f.row[P.UID]) !== user.userId) throw new Error('找不到這台裝置的提醒，請重新開啟');
+  const m = reminderText(user.userId, String(f.row[P.LANG]), cleanTz(f.row[P.TZ]));
+  const r = sendPushes([{ row: f.row, payload: { ...m, url: './?tab=card', tag: 'pw-test' } }])[0] || {};
+  if (r.status === 404 || r.status === 410) { withLock(() => { const g = findPush(sh, String(endpoint)); if (g.i) sh.deleteRow(g.i); }); throw new Error('這台裝置的通知已經失效，請重新開啟提醒'); }
+  if (!(r.status >= 200 && r.status < 300)) throw new Error('送不出去（' + (r.status || '?') + '），請稍後再試');
+  return { sent: true };
+}
+/** 觸發條件（時間驅動，每 5 分鐘）執行這個函式 */
+function pushTick() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(PUSH.SHEET); if (!sh) return;
+  const d = sh.getDataRange().getValues(), now = new Date(), due = [];
+  for (let i = 1; i < d.length; i++) {
+    const r = d[i]; if (!isTrue(r[P.ON]) || !r[P.EP]) continue;
+    const zone = cleanTz(r[P.TZ]), today = Utilities.formatDate(now, zone, 'yyyy-MM-dd');
+    if (String(r[P.LAST]) === today) continue;
+    const hm = Utilities.formatDate(now, zone, 'HH:mm').split(':'), cur = Number(hm[0]) * 60 + Number(hm[1]);
+    const t = cleanTime(r[P.TIME]).split(':'), at = Number(t[0]) * 60 + Number(t[1]);
+    if (cur < at || cur - at > 90) continue;   // 時間到了才送；超過一個半小時（例如服務暫停）就等明天
+    due.push({ i: i + 1, row: r, today, payload: { ...reminderText(String(r[P.UID]), String(r[P.LANG]), zone), url: './?tab=card', tag: 'pw-daily' } });
+  }
+  if (!due.length) return;
+  const res = sendPushes(due), gone = [];
+  due.forEach((x, k) => {
+    const s = (res[k] || {}).status;
+    if (s === 404 || s === 410 || s === 403) gone.push(x.i);
+    else if (s >= 200 && s < 300) sh.getRange(x.i, P.LAST + 1).setValue("'" + x.today);   // 前面加 ' 以免試算表把日期轉成日期格式
+  });
+  gone.sort((a, b) => b - a).forEach(i => sh.deleteRow(i));
 }

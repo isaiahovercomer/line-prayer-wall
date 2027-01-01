@@ -1,6 +1,6 @@
 // 安裝到手機桌面用的 Service Worker。
 // 一律先抓網路上的最新版，抓不到（離線）才用上次存下來的，所以更新網頁後不會卡在舊版。
-const CACHE = 'prayer-wall-v1.22.0';
+const CACHE = 'prayer-wall-v1.23.0';
 const ASSETS = ['./', './index.html', './i18n.js', './move.html', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', e => {
@@ -39,4 +39,24 @@ self.addEventListener('fetch', e => {
     }
     return res;
   }).catch(async () => (await caches.match(navigation ? pageKey : e.request)) || Response.error()));
+});
+
+// 每日禱告提醒：後端送來的通知（內容已加密，只有這台裝置解得開）
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || '禱告的時候到了', {
+    body: d.body || '', tag: d.tag || 'pw-daily', renotify: true,
+    icon: new URL('./icons/icon-192.png', self.registration.scope).href,
+    badge: new URL('./icons/icon-192.png', self.registration.scope).href,
+    data: { url: new URL(d.url || './?tab=card', self.registration.scope).href },
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || self.registration.scope;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const c = list.find(w => w.url.startsWith(self.registration.scope));
+    if (c) return c.focus().then(w => (w && w.navigate ? w.navigate(url).catch(() => w) : w));
+    return self.clients.openWindow(url);
+  }));
 });

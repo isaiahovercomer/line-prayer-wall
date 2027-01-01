@@ -54,7 +54,7 @@ class Phone:
             if any(h in u for h in ['liff.line.me','access.line.me','line.me/R','line.me/ti','isaiahovercomer.github.io','shc5556-hsinhua']): return r.fulfill(status=200, content_type='text/html', body='<h1>EXT</h1>')
             return r.abort()
         self.ctx.route('**/*', router)
-        self.ctx.add_init_script("try{localStorage.setItem('pw.oldchk','1');localStorage.setItem('pw.tour','99');localStorage.setItem('pw.tour.card','1');sessionStorage.setItem('pw.oldtry','1');"+pre+"}catch(e){}")
+        self.ctx.add_init_script("try{localStorage.setItem('pw.oldchk','1');localStorage.setItem('pw.tour','99');localStorage.setItem('pw.tour.card','1');sessionStorage.setItem('pw.oldtry','1');localStorage.setItem('pw.push.ask','never');"+pre+"}catch(e){}")
         self.pg=self.ctx.new_page()
         self.pg.on('pageerror', lambda e: self.errs.append(str(e)[:160]))
         self.pg.on('console', lambda m: self.cons.append(m.text[:160]) if m.type=='error' and 'ERR_FAILED' not in m.text and 'Failed to load resource' not in m.text else None)

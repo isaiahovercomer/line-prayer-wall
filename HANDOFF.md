@@ -107,7 +107,15 @@
 - `functions/geo.js`：Cloudflare Pages Function 回傳 request.cf 的國家／城市／經緯度
 - 測試：tests/audit/run6_admin.py
 
+## 2027-01-01 每日禱告提醒＋後台看名字（v1.23.0，後端第 15 版）
+- 前端：`rmWhy()`（''／line／ios／old）、`rmEnable`／`rmDisable`／`rmSync`、`maybeAskReminder()`（登入後 2.5 秒，`pw.push.ask`）、`reminderSheet()`、`reminderFlow()`（頁尾 `#rm-link`）；sw.js 加 push／notificationclick
+- 後端：「通知」工作表（時間與日期前面加 ' 以免被轉成日期）；`pushTick` 要在 Apps Script「觸發條件」設「時間驅動・分鐘計時器・每 5 分鐘」；VAPID 存指令碼屬性 `VAPID`
+- `functions/api/push.js`：op=keys 產生金鑰、op=send 加密送出（只允許 FCM／Mozilla／Apple／Windows 推播主機）
+- 後台：`adminUser(uid)`（列名、參與、建立、代禱卡人數、提醒）；`wallRows(..., { peek: true })` 看名字
+- 測試：tests/audit/run7_reminder.py（模擬 PushManager／Notification；emulator 有 /__pushes、/__tick）
+
 ## 還沒做／待確認
+- 真機確認：Android Chrome、iPhone 主畫面 App 開啟提醒並在設定時間收到通知
 - 真機確認：在 LINE 聊天室點 praywall.pages.dev 能自動登入；從手機瀏覽器按「同步代禱名單」能打開 LINE 並同步
 - 在 LINE 內建瀏覽器裡按「傳代禱牆圖卡」不一定能切到 LINE 小程式（切不過去時可用「傳邀請文字到 LINE」）
 - 真機確認：iPhone 主畫面 App 的登入（handoff）、分享圖片不再多一行檔名
