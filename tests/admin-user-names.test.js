@@ -287,13 +287,24 @@ test('frontend detail and summary escape user data and show card before wall nam
   assert.equal(list.includes('<img'), false);
   assert.ok(list.includes('&lt;img'));
   assert.match(list, /class="au-head"[^>]*aria-expanded="false"/);
-  assert.ok(list.includes('<span class="au-tags">'));
-  assert.ok(list.includes('<span class="au-meta">'));
-  // 摘要按鈕包住 tags／meta，整列都可點
+  assert.ok(list.includes('<div class="au-tags">'));
+  assert.ok(list.includes('<p class="au-meta">'));
+  // 恢復 v1.23.0 版面：只有名字／最近時間是原本的按鈕，tags／meta 不在整列大按鈕裏
   const headStart = list.indexOf('class="au-head"');
   const headEnd = list.indexOf('</button>', headStart);
   assert.ok(headStart >= 0 && headEnd > headStart);
-  assert.ok(list.indexOf('au-tags') < headEnd && list.indexOf('au-meta') < headEnd);
+  assert.ok(list.indexOf('au-tags') > headEnd && list.indexOf('au-meta') > headEnd);
+  // 明確的「查看名字」按鈕，展開後可收起
+  assert.ok(list.includes('au-actions'));
+  assert.ok(list.includes('查看名字'));
+  assert.match(list, /data-uo="[^"]+"[^>]*aria-expanded="false"[^>]*>查看名字<\/button>/);
+  vm.runInContext(`UOPEN = ${JSON.stringify(uid)};`, ctx);
+  const opened = vm.runInContext(`usersHtml(${JSON.stringify(U)})`, ctx);
+  assert.ok(opened.includes('收起名字'));
+  assert.ok(opened.includes('data-aw="W1"'), '牆上名字的按鈕要保留在詳情裏');
+  const openedHeadEnd = opened.indexOf('</button>', opened.indexOf('class="au-head"'));
+  assert.ok(opened.indexOf('data-aw="W1"') > openedHeadEnd, '牆名按鈕不可包在整列按鈕裏');
+  vm.runInContext(`UOPEN = '';`, ctx);
 });
 
 test('frontend keeps old backend count-only card view and offers retry on error', () => {
@@ -320,27 +331,109 @@ test('frontend keeps old backend count-only card view and offers retry on error'
   assert.ok(err.includes('再試一次'));
 });
 
-test('setSession clears admin memory caches when logging out or switching accounts', () => {
+test('setSession keeps admin overview data on a new token, clears personal details, and logout clears all', () => {
   const ctx = frontend();
   vm.runInContext(`
     recordVisit = () => {};
     localStorage.setItem(SESSION_KEY, JSON.stringify({ token: 'old', expires: Date.now() + 864e5 }));
-    ADMIN = { walls: [] }; USAGE = { users: [{ name: 'x' }] }; AUSER = { u1: { card: { days: [] } } }; AUSER_REQ = { u1: 1 }; UOPEN = 'u1';
+    ADMIN = { walls: [] }; USAGE = { users: [{ name: 'x' }] }; WORLD = { world: {} };
+    WSEL = new Set(['W1']); APEEK.clear(); APEEK.add('W2');
+    AUSER = { u1: { card: { days: [] } } }; AUSER_REQ = { u1: 1 }; UOPEN = 'u1';
     setSession({ token: 'new', expires: Date.now() + 864e5 });
+  `, ctx);
+  // 新 token（初始並行登入／session 更新）不清總管理後台資料
+  assert.notEqual(vm.runInContext('ADMIN', ctx), null);
+  assert.notEqual(vm.runInContext('USAGE', ctx), null);
+  assert.notEqual(vm.runInContext('WORLD', ctx), null);
+  assert.equal(vm.runInContext('WSEL.has("W1")', ctx), true);
+  assert.equal(vm.runInContext('APEEK.has("W2")', ctx), true);
+  // 個人詳情不清給不同帳號看，未完成請求也失效
+  assert.equal(vm.runInContext('Object.keys(AUSER).length', ctx), 0);
+  assert.equal(vm.runInContext('Object.keys(AUSER_REQ).length', ctx), 0);
+
+  vm.runInContext(`
+    ADMIN = { walls: [] }; USAGE = { users: [] }; WORLD = { world: {} };
+    AUSER = { u2: {} }; AUSER_REQ = { u2: 2 }; UOPEN = 'u2'; WSEL.add('W9'); APEEK.add('W9');
+    setSession(null);
   `, ctx);
   assert.equal(vm.runInContext('Object.keys(AUSER).length', ctx), 0);
   assert.equal(vm.runInContext('Object.keys(AUSER_REQ).length', ctx), 0);
   assert.equal(vm.runInContext('ADMIN', ctx), null);
   assert.equal(vm.runInContext('USAGE', ctx), null);
+  assert.equal(vm.runInContext('WORLD', ctx), null);
   assert.equal(vm.runInContext('UOPEN', ctx), '');
+  assert.equal(vm.runInContext('WSEL.size', ctx), 0);
+  assert.equal(vm.runInContext('APEEK.size', ctx), 0);
+});
 
+test('admin walls pane still renders original buttons after a new session token', () => {
+  const ctx = frontend();
+  const wall = { id: 'W1', title: '開放牆', creator: '我', open: true, total: 2, filled: 1, unfilled: 0, created: '2027/01/01', list: [{ name: '一排', names: [{ name: '甲', by: '我' }] }] };
+  const admin = { stats: { walls: 1, open: 1, names: 2, fillers: 1, cardUsers: 1, cardNames: 1 }, old: { lists: 0, claimed: 0 }, walls: [wall] };
   vm.runInContext(`
-    ADMIN = { walls: [] }; USAGE = { users: [] }; AUSER = { u2: {} };
-    setSession(null);
+    recordVisit = () => {};
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ token: 'old', expires: Date.now() + 864e5 }));
+    ATAB = 'walls'; ROUTE = { view: 'admin' };
+    ADMIN = ${JSON.stringify(admin)}; USAGE = { users: [] }; WORLD = { world: {} };
+    WSEL = new Set(['W1']); APEEK.clear(); APEEK.add('W1');
+    drawAdmin();
+    setSession({ token: 'new', expires: Date.now() + 864e5 });
+    drawAdmin();
   `, ctx);
-  assert.equal(vm.runInContext('Object.keys(AUSER).length', ctx), 0);
-  assert.equal(vm.runInContext('ADMIN', ctx), null);
-  assert.equal(vm.runInContext('USAGE', ctx), null);
+  const html = ctx.document.getElementById('app').innerHTML;
+  assert.ok(html.includes('代禱牆與設定'));
+  assert.ok(html.includes('id="a-q"'));
+  assert.ok(html.includes('id="a-all"'));
+  assert.ok(html.includes('id="a-copy"'));
+  assert.ok(html.includes('data-ws="W1"'));
+  assert.ok(html.includes('data-peek="W1"'));
+  assert.ok(html.includes('收起名字'));
+  assert.ok(html.includes('甲'), '已展開的牆上名字要保留');
+  assert.equal(vm.runInContext('ADMIN.stats.walls', ctx), 1);
+  assert.equal(vm.runInContext('WSEL.has("W1")', ctx), true);
+  assert.equal(vm.runInContext('APEEK.has("W1")', ctx), true);
+});
+
+test('drawAdmin with null ADMIN does not crash or navigate outside the admin backend', () => {
+  const ctx = frontend();
+  vm.runInContext(`ROUTE = { view: 'tabs' }; ADMIN = null; ATAB = 'walls'; TAB = 'card';`, ctx);
+  const before = vm.runInContext('$app.innerHTML', ctx);
+  vm.runInContext('drawAdmin();', ctx);
+  assert.equal(vm.runInContext('$app.innerHTML', ctx), before);
+  assert.equal(vm.runInContext('ROUTE.view', ctx), 'tabs');
+  assert.equal(vm.runInContext('TAB', ctx), 'card');
+});
+
+test('old and new backend user details both render through loadUserDetail', async () => {
+  const ctx = frontend();
+  const uid = uidOf('both-backends');
+  const ts = Date.UTC(2027, 0, 2, 3, 4, 5);
+  const U = { users: [{ id: uid, name: '雙後端', last: ts, card: 1, listed: 1, joined: 0, created: 0, old: false, push: '', dev: '', city: '', country: '', logins: 1, activeDays: 1, first: ts }], events: [] };
+  const oldPayload = { listed: [{ id: 'W1', title: '舊後端牆', exists: true, names: [{ name: '舊後端牆名', group: '一排', time: ts }] }], joined: [], created: [], cardCount: 2, push: [] };
+  const newPayload = { card: { updatedAt: ts, days: [{ weekday: 0, cat: '家人', names: [{ name: '新後端卡名', onWall: true }] }] }, cardCount: 1, listed: [{ id: 'W1', title: '新後端牆', exists: true, status: 'open', names: [{ name: '新後端牆名', group: '一排', time: ts }] }], joined: [], created: [], push: [] };
+  let payload = oldPayload;
+  ctx.__api = (action) => {
+    if (action === 'adminUsage') return Promise.resolve(U);
+    if (action === 'adminUser') return Promise.resolve(payload);
+    return Promise.reject(new Error('unexpected action ' + action));
+  };
+  vm.runInContext(`api = (action, data) => __api(action, data); ATAB = 'users'; USAGE = ${JSON.stringify(U)}; UOPEN = ${JSON.stringify(uid)}; AUSER = {}; AUSER_REQ = {}; AUSER_SEQ = 0;`, ctx);
+  await vm.runInContext(`loadUserDetail(${JSON.stringify(uid)}, true)`, ctx);
+  const oldView = vm.runInContext(`userDetailHtml(${JSON.stringify(uid)})`, ctx);
+  assert.ok(oldView.includes('代禱卡上有 2 個名字'));
+  assert.ok(oldView.includes('舊後端牆名'));
+  const oldPane = ctx.document.getElementById('ad-pane').innerHTML;
+  assert.ok(oldPane.includes('舊後端牆名'));
+
+  payload = newPayload;
+  await vm.runInContext(`loadUserDetail(${JSON.stringify(uid)}, true)`, ctx);
+  const newView = vm.runInContext(`userDetailHtml(${JSON.stringify(uid)})`, ctx);
+  assert.ok(newView.includes('新後端卡名'));
+  assert.ok(newView.includes('也在牆上'));
+  assert.ok(newView.includes('新後端牆名'));
+  assert.ok(newView.indexOf('新後端卡名') < newView.indexOf('新後端牆名'));
+  const newPane = ctx.document.getElementById('ad-pane').innerHTML;
+  assert.ok(newPane.includes('新後端卡名'));
 });
 
 const flush = () => new Promise(r => setTimeout(r, 0));

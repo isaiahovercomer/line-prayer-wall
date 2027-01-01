@@ -650,14 +650,12 @@
   .chip[aria-pressed="true"] { background: var(--g2); border-color: var(--g2); color: #fff; }
   .linkish { background: none; border: 0; padding: 0; min-height: 0; min-width: 0; font: inherit; color: var(--g2); text-decoration: underline; }
   .ad-user { border: 1.5px solid var(--line); background: var(--sheet); border-radius: 16px 16px 16px 4px; padding: 10px 12px; margin: 8px 0; min-width: 0; overflow-wrap: anywhere; }
-  .au-head { display: block; width: 100%; min-width: 0; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; min-height: 0; cursor: pointer; overflow-wrap: anywhere; }
-  .au-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; min-width: 0; }
-  .au-top b { min-width: 0; overflow-wrap: anywhere; }
-  .au-top .muted { flex: none; white-space: nowrap; }
+  .au-head { display: flex; justify-content: space-between; align-items: baseline; width: 100%; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; min-height: 0; cursor: pointer; overflow-wrap: anywhere; }
   .au-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; min-width: 0; }
+  .au-actions { margin-top: 6px; }
   .tag { font-size: 12px; background: color-mix(in srgb, var(--g2) 12%, transparent); color: var(--g2); border-radius: 999px; padding: 1px 8px; }
   .tag.dim { background: var(--line); color: var(--muted); }
-  .au-meta { display: block; font-size: 12px; color: var(--muted); margin: 4px 0 0; overflow-wrap: anywhere; }
+  .au-meta { font-size: 12px; color: var(--muted); margin: 4px 0 0; overflow-wrap: anywhere; }
   .au-log { font-size: 12px; border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 6px; display: grid; gap: 3px; overflow-wrap: anywhere; }
   .ad-log .al { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
   .ad-log .al .muted { grid-column: 1 / -1; font-size: 12px; }
@@ -699,7 +697,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.24.0';
+const APP_VERSION = '1.24.1';
 const APP_DATE = '2027/01/01';
 function updateVersionLabel() { document.getElementById('app-ver').textContent = `${t('title')} v${APP_VERSION}（${APP_DATE}）`; document.getElementById('app-ver-home').textContent = t('overview'); }
 updateVersionLabel();
@@ -1111,7 +1109,7 @@ const setSession = s => { try {
   if (s) {
     localStorage.setItem(SESSION_KEY, JSON.stringify({ token: s.token, expires: s.expires })); localStorage.setItem('pw.ever', '1'); localStorage.removeItem('pw.autologin');
     if (!prev || prev.token !== s.token) {
-      resetAdminCaches();
+      clearUserDetailCaches();   // 只清個人詳情；總管理後台資料保留到登出（初始並行登入不會清掉已開啟的後台）
       localStorage.setItem('pw.login.pending', LOGIN_HOW || (IN_LIFF_UA ? 'LINE 自動登入' : 'LINE 登入')); setTimeout(() => recordVisit(), 1500);
     }
   } else { localStorage.removeItem(SESSION_KEY); resetAdminCaches(); }
@@ -2542,10 +2540,19 @@ function renderMine() {
 
 /* ---------- 總管理後台 ---------- */
 let ADMIN = null, AFILTER = '';
-/** 登出或切換帳號時清掉總管理後台的記憶體快取（不寫 localStorage／sessionStorage） */
+/** 收到新 session token 時只清個人詳情快取，並讓未完成的舊請求失效（不洩漏不同帳號的個人詳情） */
+function clearUserDetailCaches() {
+  try {
+    AUSER = {}; AUSER_REQ = {}; AUSER_SEQ++;
+    if (typeof ROUTE !== 'undefined' && ROUTE.view === 'admin' && ATAB === 'users' && $('ad-pane')) {
+      if (UOPEN) { drawUsagePane(); loadUserDetail(UOPEN, true); } else drawUsagePane();
+    }
+  } catch (e) {}
+}
+/** 登出時清掉總管理後台的記憶體快取（不寫 localStorage／sessionStorage）；舊請求因序號／AUSER_REQ 失效 */
 function resetAdminCaches() {
   try {
-    ADMIN = null; USAGE = null; AUSER = {}; AUSER_REQ = {}; WORLD = null;
+    ADMIN = null; USAGE = null; AUSER = {}; AUSER_REQ = {}; AUSER_SEQ++; WORLD = null;
     UOPEN = ''; AFILTER = ''; UQ = '';
     if (typeof APEEK !== 'undefined') APEEK.clear();
     if (typeof WSEL !== 'undefined') WSEL.clear();
@@ -2628,11 +2635,10 @@ function usersHtml(U) {
     <div class="chips">${['all', 'bound', 'empty', 'listed', 'new', 'old'].map(k => `<button type="button" class="chip" data-uf="${k}" aria-pressed="${UFILTER === k}">${t('adF_' + k)}</button>`).join('')}</div>
     <p class="muted">${t('adShown', { n: list.length, all: U.users.length })} · <button type="button" class="linkish" id="u-csv">${t('adCsv')}</button></p>
     <div class="ad-users">${list.slice(0, 300).map(x => `<div class="ad-user${UOPEN === x.id ? ' open' : ''}">
-      <button type="button" class="au-head" data-uo="${esc(x.id)}" aria-expanded="${UOPEN === x.id}">
-        <span class="au-top"><b>${esc(x.name)}</b><span class="muted">${esc(ago(x.last))}</span></span>
-        <span class="au-tags">${x.card ? `<span class="tag">${t('card')} ${x.card}</span>` : ''}${x.listed ? `<span class="tag">${t('adListed')} ${x.listed}</span>` : ''}${x.joined ? `<span class="tag">${t('adJoined')} ${x.joined}</span>` : ''}${x.created ? `<span class="tag">${t('adCreated')} ${x.created}</span>` : ''}${x.old ? `<span class="tag">${t('adOld')}</span>` : ''}${x.push ? `<span class="tag">🔔 ${esc(x.push)}</span>` : ''}${!(x.card || x.joined || x.listed || x.created) ? `<span class="tag dim">${t('adOnlyLogin')}</span>` : ''}</span>
-        <span class="au-meta">${[x.dev, place(x), t('adLoginCount', { n: x.logins }), x.activeDays ? t('adDaysN', { n: x.activeDays }) : '', `${t('adFirst')} ${dt(x.first)}`].filter(Boolean).map(esc).join(' · ')}</span>
-      </button>
+      <button type="button" class="au-head" data-uo="${esc(x.id)}" aria-expanded="${UOPEN === x.id}"><b>${esc(x.name)}</b><span class="muted">${esc(ago(x.last))}</span></button>
+      <div class="au-tags">${x.card ? `<span class="tag">${t('card')} ${x.card}</span>` : ''}${x.listed ? `<span class="tag">${t('adListed')} ${x.listed}</span>` : ''}${x.joined ? `<span class="tag">${t('adJoined')} ${x.joined}</span>` : ''}${x.created ? `<span class="tag">${t('adCreated')} ${x.created}</span>` : ''}${x.old ? `<span class="tag">${t('adOld')}</span>` : ''}${x.push ? `<span class="tag">🔔 ${esc(x.push)}</span>` : ''}${!(x.card || x.joined || x.listed || x.created) ? `<span class="tag dim">${t('adOnlyLogin')}</span>` : ''}</div>
+      <p class="au-meta">${[x.dev, place(x), t('adLoginCount', { n: x.logins }), x.activeDays ? t('adDaysN', { n: x.activeDays }) : '', `${t('adFirst')} ${dt(x.first)}`].filter(Boolean).map(esc).join(' · ')}</p>
+      <div class="au-actions"><button type="button" class="btn small ghost" data-uo="${esc(x.id)}" aria-expanded="${UOPEN === x.id}">${t(UOPEN === x.id ? 'adHideNames' : 'adViewNames')}</button></div>
       ${UOPEN === x.id ? userDetailHtml(x.id) : ''}
       ${UOPEN === x.id ? `<div class="au-log">${evs(x.id).length ? evs(x.id).map(e => `<div>${dt(e.t, true)} · ${e.kind === 'login' ? t('adKLogin') : t('adKOpen')} · ${esc([e.how, e.dev, place(e)].filter(Boolean).join(' · '))}</div>`).join('') : `<p class="muted">${t('adNoLog')}</p>`}</div>` : ''}
     </div>`).join('') || `<p class="muted">${t('notFound')}</p>`}</div>`;
@@ -2744,6 +2750,10 @@ async function drawUsagePane() {
   };
 }
 function drawAdmin() {
+  if (!ADMIN) {   // 資料被清掉時：只在總管理後台內重新驗證權限；不在後台且沒有總覽資料時不畫代禱牆頁，也不跳轉
+    if (typeof ROUTE !== 'undefined' && ROUTE.view === 'admin') { renderAdmin(); return; }
+    if (ATAB === 'walls') return;
+  }
   if (ATAB !== 'walls') {
     view(`<div class="subbar"><button class="back" id="back">‹ ${t('walls')}</button><h1>${t('adminTitle')}</h1><button class="back" id="ad-refresh" aria-label="${t('adRefresh')}">↻</button></div>${adminTabsHtml()}<div id="ad-pane">${loading()}</div>`);
     $('back').onclick = () => { WSEL.clear(); TAB = 'walls'; go({ view: 'tabs' }); };
