@@ -422,7 +422,7 @@ test('old and new backend user details both render through loadUserDetail', asyn
   const oldView = vm.runInContext(`userDetailHtml(${JSON.stringify(uid)})`, ctx);
   assert.ok(oldView.includes('代禱卡上有 2 個名字'));
   assert.ok(oldView.includes('舊後端牆名'));
-  const oldPane = ctx.document.getElementById('ad-pane').innerHTML;
+  const oldPane = ctx.document.getElementById('manage-pane').innerHTML;
   assert.ok(oldPane.includes('舊後端牆名'));
 
   payload = newPayload;
@@ -432,7 +432,7 @@ test('old and new backend user details both render through loadUserDetail', asyn
   assert.ok(newView.includes('也在牆上'));
   assert.ok(newView.includes('新後端牆名'));
   assert.ok(newView.indexOf('新後端卡名') < newView.indexOf('新後端牆名'));
-  const newPane = ctx.document.getElementById('ad-pane').innerHTML;
+  const newPane = ctx.document.getElementById('manage-pane').innerHTML;
   assert.ok(newPane.includes('新後端卡名'));
 });
 
@@ -476,7 +476,7 @@ test('drawUsagePane click handler actually requests adminUser and shows detail',
   assert.equal(userCalls[0].data.uid, uid);
   const stored = vm.runInContext(`JSON.stringify(AUSER[${JSON.stringify(uid)}])`, ctx);
   assert.ok(stored.includes('點開看到的卡片名字'));
-  const pane = ctx.document.getElementById('ad-pane').innerHTML;
+  const pane = ctx.document.getElementById('manage-pane').innerHTML;
   assert.ok(pane.includes('點開看到的卡片名字'));
 });
 
@@ -493,7 +493,7 @@ test('stale adminUser response after refresh does not overwrite the new response
   const oldSeq = vm.runInContext(`AUSER_REQ[${JSON.stringify(uid)}]`, ctx);
   vm.runInContext('drawAdmin();', ctx);
   await flush();
-  await vm.runInContext("$('ad-refresh').onclick()", ctx);
+  await vm.runInContext("$('manage-refresh').onclick()", ctx);
   assert.equal(pending.length, 2);
   const newSeq = vm.runInContext(`AUSER_REQ[${JSON.stringify(uid)}]`, ctx);
   assert.ok(newSeq > oldSeq, `sequence should keep increasing across refresh (${oldSeq} -> ${newSeq})`);
@@ -504,7 +504,7 @@ test('stale adminUser response after refresh does not overwrite the new response
   const stored = vm.runInContext(`JSON.stringify(AUSER[${JSON.stringify(uid)}])`, ctx);
   assert.ok(stored.includes('重新整理後的新內容'));
   assert.equal(stored.includes('重新整理前的舊內容'), false);
-  const pane = ctx.document.getElementById('ad-pane').innerHTML;
+  const pane = ctx.document.getElementById('manage-pane').innerHTML;
   assert.ok(pane.includes('重新整理後的新內容'));
   assert.equal(pane.includes('重新整理前的舊內容'), false);
 });
@@ -537,7 +537,7 @@ test('stale adminUser response after logout does not overwrite the new response'
   const stored = vm.runInContext(`JSON.stringify(AUSER[${JSON.stringify(uid)}])`, ctx);
   assert.ok(stored.includes('登出後的新內容'));
   assert.equal(stored.includes('登出前的舊內容'), false);
-  const pane = ctx.document.getElementById('ad-pane').innerHTML;
+  const pane = ctx.document.getElementById('manage-pane').innerHTML;
   assert.ok(pane.includes('登出後的新內容'));
   assert.equal(pane.includes('登出前的舊內容'), false);
 });

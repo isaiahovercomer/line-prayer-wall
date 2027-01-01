@@ -1,5 +1,9 @@
 # 工作日誌
 
+## v1.24.2（2027/01/01）總管理後台避開廣告攔截清單
+- 將總管理後台的 `ad-` 開頭 class/id 改為 `manage-`（分頁、圖表卡片、統計、工具列、使用者、登入紀錄、地圖、頁籤容器、重新整理），避免 EasyList 的 `##.ad-tabs`、`##.ad-card` 等規則把分頁和圖表區塊隱藏；翻譯 key 與後端權限不變。
+- 同步更新既有後台測試與 audit 腳本，新增離線回歸測試 `tests/admin-cosmetic-filters.test.js` 檢查後台輸出與 CSS。
+
 ## v1.24.1（2027/01/01）修正總管理後台回歸
 - 修正 v1.24.0 `setSession` 取得新 session token 時清空總管理後台資料，導致「代禱牆與設定」因 `ADMIN` 為 null 而壞掉；新 token（含初始並行登入、session 更新）保留 `ADMIN`、`USAGE`、`WORLD`、`WSEL`、`APEEK`，登出仍清除個人詳情 `AUSER` 並使舊請求失效；`drawAdmin` 在 `ADMIN` 為 null 時不再出錯。
 - 使用者列恢復 v1.23.0 原本版面（不再整列按鈕），新增「查看名字」／「收起名字」按鈕，沿用原本詳情載入邏輯；牆上名字按鈕可正常打開代禱牆。
