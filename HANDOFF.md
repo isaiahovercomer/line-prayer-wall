@@ -1,4 +1,4 @@
-# 交接重點：我的代禱卡．小區代禱牆（2026-11-24 更新）
+# 交接重點：我的代禱卡．小區代禱牆（2027-01-01 更新）
 
 ## 網址與位置
 - 網站：https://praywall.pages.dev/（Cloudflare Pages，專案名 praywall，GitHub `isaiahovercomer/line-prayer-wall` main 推上去就自動部署）
@@ -6,7 +6,7 @@
 - 搬家教學：https://praywall.pages.dev/move
 - LIFF ID `2012412693-LFVpYPMf`，在 LINE Login channel「活動報名」`2012412693`（Provider CITC）
   - LINE Login 的 Callback URL 已加 `https://praywall.pages.dev/`（網頁版 LINE Login 用）
-- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 14 版**（2027-01-01）
+- 後端 Apps Script「我的代禱卡．小區代禱牆 後端」，專案 `1g-qxKDvIzmuaRLDnfbktSXgve3HMUKJEoO0onObBpc9WHZar4-ss2Vjh`，**部署第 14 版**（2027-01-01）；v1.24.0 的後端修改尚未部署，需重新部署 Apps Script 才生效
   - 網頁應用程式網址 `https://script.google.com/macros/s/AKfycbzftHK_A8R2ZggkERNxaZV2tahMPvc3nNjHj5YiRt3zjenPhrnujr43Ko49A8StzGky6w/exec`
   - 指令碼屬性 `LINE_CHANNEL_SECRET`（使用者自己在總管理頁貼的，網頁登入要用）、`OLD_FB_KEY`（舊站公開金鑰，自動抓）
 - 試算表 `1VFTybOGvUi2nela3RJkbXl44PN1IMbQaRmUoHRW75cU`：代禱牆、代禱名單、發布者（使用者 = 總管理者）、代禱卡、參與紀錄、舊代禱卡、隱藏的 登入
@@ -113,6 +113,14 @@
 - `functions/api/push.js`：op=keys 產生金鑰、op=send 加密送出（只允許 FCM／Mozilla／Apple／Windows 推播主機）
 - 後台：`adminUser(uid)`（列名、參與、建立、代禱卡人數、提醒）；`wallRows(..., { peek: true })` 看名字
 - 測試：tests/audit/run7_reminder.py（模擬 PushManager／Notification；emulator 有 /__pushes、/__tick）
+
+## 2027-01-01 總管理後台看個人代禱卡（v1.24.0）— 隱私變更
+- **需重新部署 Apps Script**：`Code.gs` 的 `adminUser` 已更新，重新部署 Apps Script 後才會回傳個人代禱卡內容；前端先上線也相容舊後端（只顯示人數）
+- 隱私變更：個人代禱卡原本只有本人看得到，現在本人與總管理者看得到（總管理後台點選使用者）；一般使用者、代禱牆建立者、協助管理者都看不到（`adminUser` 仍用 `requirePublisher`）
+- `adminUser` 回傳：原本牆上列名（每個名字有 `time`、`group`，牆有 `status`: open／closed／deleted）＋ `card`（`updatedAt`、`days` 依星期／類別分組，名字有 `onWall` 是否也在牆上）＋ `cardCount`、`cardUpdatedAt`；只回傳該 uid 的資料，不含同步碼／通行證／舊站資料；`adminOverview`／`adminUsage` 仍只給人數，不洩漏卡片內容
+- 前端：使用者摘要整列可點、`aria-expanded`；個人代禱卡在列名前面；牆上名字顯示填寫時間與排；錯誤可重試；重新整理清除 `AUSER` 快取並重載目前展開的使用者；`setSession` 切換帳號或登出時清 `AUSER`／`ADMIN`／`USAGE` 等記憶體快取（不寫 localStorage／sessionStorage）
+- 隱私文字：`editHint`、`alsoCardHelp`、`privateNames`、`cardPrivacy`、`adCardCount` 改為「本人與總管理者看得到，一般使用者看不到」
+- 測試：`tests/admin-user-names.test.js`、`node --test tests/*.test.js`
 
 ## 還沒做／待確認
 - 真機確認：Android Chrome、iPhone 主畫面 App 開啟提醒並在設定時間收到通知

@@ -649,23 +649,29 @@
   .chip { border: 1.5px solid var(--line); background: var(--sheet); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; color: var(--ink); min-height: 36px; }
   .chip[aria-pressed="true"] { background: var(--g2); border-color: var(--g2); color: #fff; }
   .linkish { background: none; border: 0; padding: 0; min-height: 0; min-width: 0; font: inherit; color: var(--g2); text-decoration: underline; }
-  .ad-user { border: 1.5px solid var(--line); background: var(--sheet); border-radius: 16px 16px 16px 4px; padding: 10px 12px; margin: 8px 0; }
-  .au-head { display: flex; justify-content: space-between; align-items: baseline; width: 100%; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; min-height: 0; }
-  .au-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+  .ad-user { border: 1.5px solid var(--line); background: var(--sheet); border-radius: 16px 16px 16px 4px; padding: 10px 12px; margin: 8px 0; min-width: 0; overflow-wrap: anywhere; }
+  .au-head { display: block; width: 100%; min-width: 0; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; min-height: 0; cursor: pointer; overflow-wrap: anywhere; }
+  .au-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; min-width: 0; }
+  .au-top b { min-width: 0; overflow-wrap: anywhere; }
+  .au-top .muted { flex: none; white-space: nowrap; }
+  .au-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; min-width: 0; }
   .tag { font-size: 12px; background: color-mix(in srgb, var(--g2) 12%, transparent); color: var(--g2); border-radius: 999px; padding: 1px 8px; }
   .tag.dim { background: var(--line); color: var(--muted); }
-  .au-meta { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
-  .au-log { font-size: 12px; border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 6px; display: grid; gap: 3px; }
+  .au-meta { display: block; font-size: 12px; color: var(--muted); margin: 4px 0 0; overflow-wrap: anywhere; }
+  .au-log { font-size: 12px; border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 6px; display: grid; gap: 3px; overflow-wrap: anywhere; }
   .ad-log .al { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
   .ad-log .al .muted { grid-column: 1 / -1; font-size: 12px; }
   .al-t { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .au-detail { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 8px; font-size: 13px; }
+  .au-detail { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 8px; font-size: 13px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
   .au-detail h3 { font-size: 13px; margin: 8px 0 4px; color: var(--muted); font-weight: 600; }
-  .au-wall { margin: 6px 0 10px; }
-  .au-wall > button { font-weight: 700; }
-  .au-names { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-  .au-names span { background: var(--paper, #FAF6EE); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; }
-  .au-names small { color: var(--muted); margin-left: 4px; }
+  .au-wall { margin: 6px 0 10px; min-width: 0; }
+  .au-wall > button { font-weight: 700; max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+  .au-wall > .tag { margin-left: 4px; }
+  .au-card-day { margin: 6px 0 10px; min-width: 0; }
+  .au-names { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-width: 0; }
+  .au-names > span { min-width: 0; max-width: 100%; background: var(--paper, #FAF6EE); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; overflow-wrap: anywhere; word-break: break-word; }
+  .au-names small { color: var(--muted); margin-left: 4px; overflow-wrap: anywhere; }
+  .au-names small.onwall { color: var(--olive-ink); }
   .w-peek { margin: 0 0 0 auto; align-self: center; }
   .wall-item.selectable { flex-wrap: wrap; }
   .w-names { flex-basis: 100%; }
@@ -693,7 +699,7 @@ const i18n = PrayerI18n.createI18n({ storage: localStorage, languages: navigator
 const t = (key, values) => i18n.t(key, values);
 i18n.applyI18n(document);
 // 版本號（語意化版本 X.Y.Z）：每次改版執行 sh scripts/bump-version.sh（新功能）、patch（修正）、major（大改版）
-const APP_VERSION = '1.23.0';
+const APP_VERSION = '1.24.0';
 const APP_DATE = '2027/01/01';
 function updateVersionLabel() { document.getElementById('app-ver').textContent = `${t('title')} v${APP_VERSION}（${APP_DATE}）`; document.getElementById('app-ver-home').textContent = t('overview'); }
 updateVersionLabel();
@@ -1101,11 +1107,14 @@ const SESSION_KEY = 'pw.session';
 const getSession = () => { try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return s && s.expires > Date.now() + 60000 ? s : null; } catch (e) { return null; } };
 let LOGIN_HOW = '';   // 這次是用哪種方式登入（記到登入紀錄）
 const setSession = s => { try {
+  const prev = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
   if (s) {
-    const prev = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
     localStorage.setItem(SESSION_KEY, JSON.stringify({ token: s.token, expires: s.expires })); localStorage.setItem('pw.ever', '1'); localStorage.removeItem('pw.autologin');
-    if (!prev || prev.token !== s.token) { localStorage.setItem('pw.login.pending', LOGIN_HOW || (IN_LIFF_UA ? 'LINE 自動登入' : 'LINE 登入')); setTimeout(() => recordVisit(), 1500); }
-  } else localStorage.removeItem(SESSION_KEY);
+    if (!prev || prev.token !== s.token) {
+      resetAdminCaches();
+      localStorage.setItem('pw.login.pending', LOGIN_HOW || (IN_LIFF_UA ? 'LINE 自動登入' : 'LINE 登入')); setTimeout(() => recordVisit(), 1500);
+    }
+  } else { localStorage.removeItem(SESSION_KEY); resetAdminCaches(); }
 } catch (e) {} };
 /** 裝置種類（給登入紀錄；不含型號等細節） */
 function devLabel() {
@@ -2533,6 +2542,15 @@ function renderMine() {
 
 /* ---------- 總管理後台 ---------- */
 let ADMIN = null, AFILTER = '';
+/** 登出或切換帳號時清掉總管理後台的記憶體快取（不寫 localStorage／sessionStorage） */
+function resetAdminCaches() {
+  try {
+    ADMIN = null; USAGE = null; AUSER = {}; AUSER_REQ = {}; WORLD = null;
+    UOPEN = ''; AFILTER = ''; UQ = '';
+    if (typeof APEEK !== 'undefined') APEEK.clear();
+    if (typeof WSEL !== 'undefined') WSEL.clear();
+  } catch (e) {}
+}
 async function renderAdmin() {
   view(`<div class="subbar"><button class="back" id="back">‹ ${t('walls')}</button><h1>${t('adminTitle')}</h1><span></span></div>${loading()}`);
   $('back').onclick = () => { WSEL.clear(); TAB = 'walls'; go({ view: 'tabs' }); };
@@ -2610,9 +2628,11 @@ function usersHtml(U) {
     <div class="chips">${['all', 'bound', 'empty', 'listed', 'new', 'old'].map(k => `<button type="button" class="chip" data-uf="${k}" aria-pressed="${UFILTER === k}">${t('adF_' + k)}</button>`).join('')}</div>
     <p class="muted">${t('adShown', { n: list.length, all: U.users.length })} · <button type="button" class="linkish" id="u-csv">${t('adCsv')}</button></p>
     <div class="ad-users">${list.slice(0, 300).map(x => `<div class="ad-user${UOPEN === x.id ? ' open' : ''}">
-      <button type="button" class="au-head" data-uo="${esc(x.id)}"><b>${esc(x.name)}</b><span class="muted">${ago(x.last)}</span></button>
-      <div class="au-tags">${x.card ? `<span class="tag">${t('card')} ${x.card}</span>` : ''}${x.listed ? `<span class="tag">${t('adListed')} ${x.listed}</span>` : ''}${x.joined ? `<span class="tag">${t('adJoined')} ${x.joined}</span>` : ''}${x.created ? `<span class="tag">${t('adCreated')} ${x.created}</span>` : ''}${x.old ? `<span class="tag">${t('adOld')}</span>` : ''}${x.push ? `<span class="tag">🔔 ${esc(x.push)}</span>` : ''}${!(x.card || x.joined || x.listed || x.created) ? `<span class="tag dim">${t('adOnlyLogin')}</span>` : ''}</div>
-      <p class="au-meta">${[x.dev, place(x), t('adLoginCount', { n: x.logins }), x.activeDays ? t('adDaysN', { n: x.activeDays }) : '', `${t('adFirst')} ${dt(x.first)}`].filter(Boolean).map(esc).join(' · ')}</p>
+      <button type="button" class="au-head" data-uo="${esc(x.id)}" aria-expanded="${UOPEN === x.id}">
+        <span class="au-top"><b>${esc(x.name)}</b><span class="muted">${esc(ago(x.last))}</span></span>
+        <span class="au-tags">${x.card ? `<span class="tag">${t('card')} ${x.card}</span>` : ''}${x.listed ? `<span class="tag">${t('adListed')} ${x.listed}</span>` : ''}${x.joined ? `<span class="tag">${t('adJoined')} ${x.joined}</span>` : ''}${x.created ? `<span class="tag">${t('adCreated')} ${x.created}</span>` : ''}${x.old ? `<span class="tag">${t('adOld')}</span>` : ''}${x.push ? `<span class="tag">🔔 ${esc(x.push)}</span>` : ''}${!(x.card || x.joined || x.listed || x.created) ? `<span class="tag dim">${t('adOnlyLogin')}</span>` : ''}</span>
+        <span class="au-meta">${[x.dev, place(x), t('adLoginCount', { n: x.logins }), x.activeDays ? t('adDaysN', { n: x.activeDays }) : '', `${t('adFirst')} ${dt(x.first)}`].filter(Boolean).map(esc).join(' · ')}</span>
+      </button>
       ${UOPEN === x.id ? userDetailHtml(x.id) : ''}
       ${UOPEN === x.id ? `<div class="au-log">${evs(x.id).length ? evs(x.id).map(e => `<div>${dt(e.t, true)} · ${e.kind === 'login' ? t('adKLogin') : t('adKOpen')} · ${esc([e.how, e.dev, place(e)].filter(Boolean).join(' · '))}</div>`).join('') : `<p class="muted">${t('adNoLog')}</p>`}</div>` : ''}
     </div>`).join('') || `<p class="muted">${t('notFound')}</p>`}</div>`;
@@ -2623,20 +2643,64 @@ function logHtml(U) {
     <div class="ad-log">${list.slice(0, 300).map(e => `<div class="al"><span class="al-t">${dt(e.t, true)}</span><b>${esc(e.name)}</b><span class="tag${e.kind === 'login' ? '' : ' dim'}">${e.kind === 'login' ? t('adKLogin') : t('adKOpen')}</span><span class="muted">${esc([e.how, e.dev, place(e)].filter(Boolean).join(' · '))}</span></div>`).join('') || `<p class="muted">${t('adNoLog')}</p>`}</div>
     <p class="hint">${t('adLogHint')}</p>`;
 }
-let AUSER = {};
+let AUSER = {}, AUSER_REQ = {}, AUSER_SEQ = 0;
+/** 讀取單一使用者的後台資料（只存在記憶體；force 用於重新整理與重試） */
+function loadUserDetail(uid, force) {
+  const id = String(uid || ''); if (!id) return Promise.resolve(null);
+  const cur = AUSER[id];
+  if (!force && cur && cur !== 'loading' && !cur.error) return Promise.resolve(cur);
+  if (!force && cur === 'loading') return Promise.resolve(null);
+  const seq = ++AUSER_SEQ;
+  AUSER_REQ[id] = seq;
+  AUSER[id] = 'loading';
+  return api('adminUser', { uid: id }).then(r => {
+    if (AUSER_REQ[id] !== seq) return;
+    AUSER[id] = r || {};
+  }).catch(e => {
+    if (AUSER_REQ[id] !== seq) return;
+    AUSER[id] = { error: (e && e.message) || String(e) };
+  }).then(() => {
+    if (AUSER_REQ[id] !== seq) return;
+    if (UOPEN === id && ATAB === 'users') drawUsagePane();
+  });
+}
+function adCardHtml(d) {
+  if (d.card === undefined) return `<h3>${t('card')}</h3><p class="muted">${t('adCardCount', { n: d.cardCount || 0 })}</p>`;
+  const card = d.card;
+  if (!card) return `<h3>${t('card')}</h3><p class="muted">${t('adCardEmpty')}</p>`;
+  const days = Array.isArray(card.days) ? card.days : [];
+  const blocks = days.map((day, i) => {
+    const names = Array.isArray(day && day.names) ? day.names : [];
+    if (!names.length) return '';
+    const wd = dayLabel(typeof day.weekday === 'number' ? day.weekday : i);
+    const cat = displayCat(day.cat || CARD_CATS[i] || '');
+    return `<div class="au-card-day"><b>${esc(wd)}－${esc(cat)}（${names.length}）</b>
+      <div class="au-names">${names.map(n => {
+        const x = typeof n === 'string' ? { name: n } : (n || {});
+        return `<span>${esc(x.name)}${x.onWall ? `<small class="onwall">${t('adOnWall')}</small>` : ''}</span>`;
+      }).join('')}</div></div>`;
+  }).filter(Boolean);
+  const updated = card.updatedAt ? `<p class="muted small">${t('adCardUpdated', { time: esc(dt(card.updatedAt, true)) })}</p>` : '';
+  return `<h3>${t('card')}</h3>${updated}${blocks.length ? blocks.join('') : `<p class="muted">${t('adCardEmpty')}</p>`}`;
+}
 function userDetailHtml(uid) {
   const d = AUSER[uid];
   if (!d || d === 'loading') return `<div class="au-detail">${loading()}</div>`;
-  if (d.error) return `<div class="au-detail"><p class="muted">${esc(d.error)}</p></div>`;
+  if (d.error) return `<div class="au-detail"><p class="muted">${esc(d.error)}</p><button type="button" class="btn small ghost" data-uret="${esc(uid)}">${t('adRetry')}</button></div>`;
   const wallBtn = w => w.exists === false ? `<b>${esc(w.title)}</b>` : `<button type="button" class="linkish" data-aw="${esc(w.id)}">${esc(w.title)}</button>`;
-  const listed = d.listed.length ? d.listed.map(w => `<div class="au-wall">${wallBtn(w)} <span class="muted">（${w.names.length}）</span>
-      <div class="au-names">${w.names.map(n => `<span>${esc(n.name)}<small>${esc(n.group)}</small></span>`).join('')}</div></div>`).join('') : `<p class="muted">${t('none')}</p>`;
-  const others = [...d.created.map(w => ({ ...w, k: 'adCreated' })), ...d.joined.filter(j => !d.created.some(c => c.id === j.id)).map(w => ({ ...w, k: w.role === 'admin' ? 'adCoAdmin' : 'adJoined' }))];
+  const wallStatus = w => {
+    if (!w.status) return '';
+    const k = w.status === 'deleted' ? 'adWallDeleted' : w.status === 'closed' ? 'adWallClosed' : 'adWallOpen';
+    return `<span class="tag${w.status === 'open' ? '' : ' dim'}">${t(k)}</span>`;
+  };
+  const listed = Array.isArray(d.listed) && d.listed.length ? d.listed.map(w => `<div class="au-wall">${wallBtn(w)} <span class="muted">（${(w.names || []).length}）</span>${wallStatus(w)}
+      <div class="au-names">${(w.names || []).map(n => `<span>${esc(n.name)}<small>${esc(n.group)}</small><small>${esc(dt(n.time, true))}</small></span>`).join('')}</div></div>`).join('') : `<p class="muted">${t('none')}</p>`;
+  const others = [...(d.created || []).map(w => ({ ...w, k: 'adCreated' })), ...(d.joined || []).filter(j => !(d.created || []).some(c => c.id === j.id)).map(w => ({ ...w, k: w.role === 'admin' ? 'adCoAdmin' : 'adJoined' }))];
   return `<div class="au-detail">
+    ${adCardHtml(d)}
     <h3>${t('adListedNames')}</h3>${listed}
     ${others.length ? `<h3>${t('adWallsOf')}</h3><div class="au-names">${others.map(w => `<span>${wallBtn({ ...w, exists: true })}<small>${t(w.k)}</small></span>`).join('')}</div>` : ''}
-    <h3>${t('card')}</h3><p class="muted">${t('adCardCount', { n: d.cardCount })}</p>
-    <h3>${t('rmTitle')}</h3><p class="muted">${d.push.length ? d.push.map(p => `${esc(p.time)} · ${esc(p.dev || '?')}${p.last ? ` · ${t('rmLast')} ${esc(p.last)}` : ''}`).join('<br>') : t('rmOff')}</p>
+    <h3>${t('rmTitle')}</h3><p class="muted">${(d.push || []).length ? (d.push || []).map(p => `${esc(p.time)} · ${esc(p.dev || '?')}${p.last ? ` · ${t('rmLast')} ${esc(p.last)}` : ''}`).join('<br>') : t('rmOff')}</p>
   </div>`;
 }
 function wallNamesHtml(w) {
@@ -2654,10 +2718,24 @@ async function drawUsagePane() {
   document.querySelectorAll('[data-uf]').forEach(b => b.onclick = () => { UFILTER = b.dataset.uf; drawUsagePane(); });
   document.querySelectorAll('[data-ek]').forEach(b => b.onclick = () => { EKIND = b.dataset.ek; drawUsagePane(); });
   document.querySelectorAll('[data-uo]').forEach(b => b.onclick = () => {
-    UOPEN = UOPEN === b.dataset.uo ? '' : b.dataset.uo; drawUsagePane();
-    if (UOPEN && !AUSER[UOPEN]) { const id = UOPEN; AUSER[id] = 'loading'; api('adminUser', { uid: id }).then(r => { AUSER[id] = r; }).catch(e => { AUSER[id] = { error: e.message }; }).then(() => { if (UOPEN === id && ATAB === 'users') drawUsagePane(); }); }
+    const id = b.dataset.uo;
+    UOPEN = UOPEN === id ? '' : id;
+    drawUsagePane();
+    if (UOPEN) loadUserDetail(id);
   });
-  document.querySelectorAll('[data-aw]').forEach(b => b.onclick = () => { const id = b.dataset.aw, w = ADMIN && ADMIN.walls.find(x => x.id === id); if (w) updateLocal(w); go({ view: 'detail', id, from: 'admin' }); });
+  document.querySelectorAll('[data-uret]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const id = b.dataset.uret;
+    AUSER[id] = 'loading';
+    drawUsagePane();
+    loadUserDetail(id, true);
+  });
+  document.querySelectorAll('[data-aw]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const id = b.dataset.aw, w = ADMIN && ADMIN.walls.find(x => x.id === id);
+    if (w) updateLocal(w);
+    go({ view: 'detail', id, from: 'admin' });
+  });
   if ($('u-csv')) $('u-csv').onclick = () => {
     const cols = ['name', 'first', 'last', 'logins', 'activeDays', 'dev', 'city', 'country', 'card', 'listed', 'joined', 'created', 'old'];
     const cell = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
@@ -2669,7 +2747,13 @@ function drawAdmin() {
   if (ATAB !== 'walls') {
     view(`<div class="subbar"><button class="back" id="back">‹ ${t('walls')}</button><h1>${t('adminTitle')}</h1><button class="back" id="ad-refresh" aria-label="${t('adRefresh')}">↻</button></div>${adminTabsHtml()}<div id="ad-pane">${loading()}</div>`);
     $('back').onclick = () => { WSEL.clear(); TAB = 'walls'; go({ view: 'tabs' }); };
-    $('ad-refresh').onclick = async () => { USAGE = null; $('ad-pane').innerHTML = loading(); drawUsagePane(); };
+    $('ad-refresh').onclick = async () => {
+      const open = ATAB === 'users' ? UOPEN : '';
+      USAGE = null; AUSER = {}; AUSER_REQ = {};
+      $('ad-pane').innerHTML = loading();
+      await drawUsagePane();
+      if (open && ATAB === 'users') loadUserDetail(open, true);
+    };
     bindAdminTabs(); drawUsagePane(); return;
   }
   const s = ADMIN.stats, q = AFILTER.trim();
